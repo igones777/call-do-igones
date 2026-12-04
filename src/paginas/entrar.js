@@ -2,13 +2,12 @@
 //  ENTRAR — login com e-mail e senha.
 //  Contas sem e-mail confirmado são barradas (pelo servidor e aqui).
 // =====================================================================
-import { $, mensagem, comCarregando, ligarMostrarSenha, pintarIcones, avisoSeNaoConfigurado, esperarParaReenviar, parametro } from "../ui/ui.js";
+import { $, mensagem, comCarregando, ligarMostrarSenha, iniciarPagina, esperarParaReenviar, parametro, irPara } from "../ui/ui.js";
 import { entrar, reenviarConfirmacao, REGRAS } from "../services/auth.js";
 import { redirecionarSeLogado } from "../ui/protecao.js";
 
-pintarIcones();
+iniciarPagina();
 ligarMostrarSenha();
-avisoSeNaoConfigurado();
 redirecionarSeLogado();
 
 const msg = $("#msg");
@@ -25,7 +24,7 @@ $("#form").addEventListener("submit", (e) => {
   comCarregando($("#botao"), async () => {
     try {
       await entrar({ email, senha, manterConectado: $("#manter").checked });
-      location.replace("app.html");
+      irPara("app.html");
     } catch (erro) {
       mensagem(msg, erro.message);
       if (erro.codigo === "email_not_confirmed") oferecerReenvio(email);

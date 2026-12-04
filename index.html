@@ -3,54 +3,159 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#06070b">
-  <title>CALL DO IGONES</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#050407">
+  <meta name="description" content="CALL DO IGONES: converse, faça chamadas e compartilhe momentos com seus amigos em um só lugar.">
+  <title>CALL DO IGONES · Seu espaço. Sua galera. Sua conexão.</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/styles/estilo.css">
 </head>
 <body>
-  <div class="fundoArte"><i class="bolha b1"></i><i class="bolha b2"></i><i class="bolha b3"></i></div>
+  <div class="fundoArte"><i class="luz l1"></i><i class="luz l2"></i><i class="luz l3"></i></div>
 
-  <header class="topo">
-    <a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a>
-    <nav id="menu">
-      <a class="btn sec" href="entrar.html">Entrar</a>
-      <a class="btn" href="cadastro.html">Criar conta</a>
-    </nav>
+  <header class="topo" id="topo">
+    <div class="barraTopo">
+      <a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a>
+      <button class="botaoMenu" id="botaoMenu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu"><i data-ic="menu" data-tam="22"></i></button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <div class="itensMenu">
+          <a href="#recursos">Recursos</a>
+          <a href="#como">Como funciona</a>
+          <a href="#seguranca">Segurança</a>
+        </div>
+        <div id="botoesConta" style="display:contents">
+          <a class="btn sec" href="entrar.html">Entrar</a>
+          <a class="btn" href="cadastro.html">Criar conta</a>
+        </div>
+      </nav>
+    </div>
   </header>
 
   <main>
     <section class="hero">
-      <span class="selo"><i></i>Etapa 1 no ar: contas e login</span>
-      <h1>O seu lugar para <b>falar com a galera</b></h1>
-      <p>Chamadas, mensagens e amigos num só lugar. Crie sua conta agora e garanta o seu nome de usuário antes de todo mundo.</p>
-      <div class="acoes" id="acoes">
-        <a class="btn claro grande" href="cadastro.html">Criar minha conta</a>
-        <a class="btn grande" href="entrar.html">Já tenho conta</a>
+      <div class="texto">
+        <span class="selo"><i></i>Contas abertas: garanta seu @nick</span>
+        <h1><span>Seu espaço.</span><span>Sua galera.</span><span class="neonTxt">Sua conexão.</span></h1>
+        <p>Converse, faça chamadas e compartilhe momentos com seus amigos em um só lugar.</p>
+        <div class="acoes" id="acoesHero">
+          <a class="btn grande" href="cadastro.html">Criar conta grátis <i data-ic="seta" data-tam="18"></i></a>
+          <a class="btn sec grande" href="entrar.html">Já tenho conta</a>
+        </div>
+        <div class="notas">
+          <span><i data-ic="escudo" data-tam="16"></i>E-mail verificado</span>
+          <span><i data-ic="chave" data-tam="16"></i>Senha criptografada</span>
+          <span><i data-ic="id" data-tam="16"></i>@nick só seu</span>
+        </div>
+      </div>
+
+      <!-- ilustração da plataforma (desenho, sem dados reais) -->
+      <div class="vitrine" aria-hidden="true">
+        <div class="janela">
+          <div class="jTrilho"><i></i><i></i><i></i><i></i></div>
+          <div class="jCorpo">
+            <div class="jCab"><b></b><div class="vivo"><i></i><i></i><i></i></div></div>
+            <div class="jChamada">
+              <div class="jTela falando"><span class="bola"></span><span class="ondas"><i></i><i></i><i></i><i></i></span></div>
+              <div class="jTela"><span class="bola"></span></div>
+              <div class="jTela"><span class="bola"></span></div>
+              <div class="jTela"><span class="bola"></span></div>
+            </div>
+            <div class="jControles"><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="flutuante f1"><i data-ic="fone" data-tam="18"></i>Chamada em grupo</div>
+        <div class="flutuante f2"><i data-ic="tela" data-tam="18"></i>Compartilhar tela</div>
       </div>
     </section>
 
-    <section class="recursos" aria-label="Próximas funcionalidades">
-      <article class="recurso">
-        <div class="ic"><i data-ic="fone" data-tam="24"></i></div>
-        <h3>Chamadas de voz <span class="emBreve">em breve</span></h3>
-        <p>Entre numa call com os amigos com um clique, com áudio limpo.</p>
-      </article>
-      <article class="recurso">
-        <div class="ic"><i data-ic="mensagem" data-tam="24"></i></div>
-        <h3>Mensagens <span class="emBreve">em breve</span></h3>
-        <p>Converse em tempo real, mande links e combine a próxima partida.</p>
-      </article>
-      <article class="recurso">
-        <div class="ic"><i data-ic="amigos" data-tam="24"></i></div>
-        <h3>Amigos <span class="emBreve">em breve</span></h3>
-        <p>Adicione pessoas pelo nome de usuário único e veja quem está online.</p>
-      </article>
+    <section class="secao" id="recursos">
+      <div class="titulo revelar">
+        <small>// recursos</small>
+        <h2>Tudo o que a sua galera precisa</h2>
+        <p>A base está no ar e o resto chega por etapas, sempre com segurança em primeiro lugar.</p>
+      </div>
+      <div class="recursos">
+        <article class="recurso destaque revelar">
+          <div class="ic"><i data-ic="escudo" data-tam="24"></i></div>
+          <h3>Conta e perfil <span class="disponivel">disponível</span></h3>
+          <p>Cadastro com @nick exclusivo, e-mail verificado, foto de perfil, nome de exibição e identificador próprio. Sua identidade na plataforma começa aqui.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="amigos" data-tam="24"></i></div>
+          <h3>Amigos <span class="emBreve">em breve</span></h3>
+          <p>Adicione pelo @nick, aceite ou recuse pedidos e veja quem está online.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="mensagem" data-tam="24"></i></div>
+          <h3>Conversas <span class="emBreve">em breve</span></h3>
+          <p>Mensagens privadas em tempo real, direto ao ponto.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="fone" data-tam="24"></i></div>
+          <h3>Chamadas de voz <span class="emBreve">em breve</span></h3>
+          <p>Entre na call com um clique e áudio limpo.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="video" data-tam="24"></i></div>
+          <h3>Vídeo <span class="emBreve">em breve</span></h3>
+          <p>Câmera ligada para ver a galera de perto.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="tela" data-tam="24"></i></div>
+          <h3>Compartilhar tela <span class="emBreve">em breve</span></h3>
+          <p>Mostre o jogo, o trabalho ou aquele vídeo.</p>
+        </article>
+        <article class="recurso revelar">
+          <div class="ic"><i data-ic="sino" data-tam="24"></i></div>
+          <h3>Notificações <span class="emBreve">em breve</span></h3>
+          <p>Saiba na hora quando alguém te chamar.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="secao" id="como">
+      <div class="titulo revelar">
+        <small>// como funciona</small>
+        <h2>Em menos de um minuto você está dentro</h2>
+      </div>
+      <div class="passos">
+        <div class="passo revelar"><h3>Crie sua conta</h3><p>Escolha um @nick que ninguém mais pode ter, informe seu e-mail e crie uma senha.</p></div>
+        <div class="passo revelar"><h3>Confirme o e-mail</h3><p>Enviamos um link para provar que o e-mail é seu. Sem isso, a conta não entra.</p></div>
+        <div class="passo revelar"><h3>Monte seu perfil</h3><p>Coloque foto, nome de exibição e uma bio. É assim que seus amigos vão te encontrar.</p></div>
+      </div>
+    </section>
+
+    <section class="secao" id="seguranca">
+      <div class="seguranca revelar">
+        <div>
+          <small style="font-family:var(--mono);color:var(--neon);letter-spacing:2px;font-size:13px">// segurança</small>
+          <h2>Sua conta protegida de verdade</h2>
+          <p>Nada de login de mentira: as contas ficam num servidor real, com as mesmas técnicas usadas por grandes plataformas.</p>
+        </div>
+        <ul class="lista">
+          <li><i data-ic="chave" data-tam="20"></i><div><b>Senhas nunca guardadas em texto</b><span>Ficam só como hash criptográfico (bcrypt).</span></div></li>
+          <li><i data-ic="email" data-tam="20"></i><div><b>E-mail verificado obrigatório</b><span>Contas sem confirmação não conseguem entrar.</span></div></li>
+          <li><i data-ic="dispositivos" data-tam="20"></i><div><b>Controle das sessões</b><span>Saia de um aparelho ou de todos com um clique.</span></div></li>
+          <li><i data-ic="cadeado" data-tam="20"></i><div><b>Dados privados protegidos</b><span>Seu e-mail nunca aparece no seu perfil público.</span></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="chamada revelar">
+      <h2>Bora chamar a galera?</h2>
+      <p>Crie sua conta agora e garanta o seu @nick antes que alguém pegue.</p>
+      <div class="acoes" id="acoesFim">
+        <a class="btn claro grande" href="cadastro.html">Criar minha conta</a>
+        <a class="btn sec grande" href="entrar.html">Entrar</a>
+      </div>
     </section>
   </main>
 
-  <footer class="rodape">CALL DO IGONES · contas protegidas com verificação de e-mail</footer>
+  <footer class="rodape">
+    <a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a>
+    <nav><a href="#recursos">Recursos</a><a href="#seguranca">Segurança</a><a href="entrar.html">Entrar</a><a href="cadastro.html">Criar conta</a></nav>
+    <span>© CALL DO IGONES</span>
+  </footer>
   <script type="module" src="/src/paginas/inicio.js"></script>
 </body>
 </html>

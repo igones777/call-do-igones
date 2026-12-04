@@ -5,10 +5,10 @@
 //  Também aceita o link padrão do Supabase (#access_token=... ou
 //  #error=...), caso o modelo de e-mail não tenha sido trocado.
 // =====================================================================
-import { $, icone, escapar, mensagem, comCarregando, parametro, avisoSeNaoConfigurado } from "../ui/ui.js";
+import { $, icone, escapar, mensagem, comCarregando, parametro, iniciarPagina, irPara } from "../ui/ui.js";
 import { confirmarEmail, usuarioAtual, reenviarConfirmacao, REGRAS } from "../services/auth.js";
 
-avisoSeNaoConfigurado();
+iniciarPagina();
 const cartao = $("#cartao");
 
 function sucesso(email) {
@@ -21,7 +21,7 @@ function sucesso(email) {
       <p>${email ? "<b>" + escapar(email) + "</b> foi verificado. " : ""}Sua conta está ativa. Abrindo o app…</p>
       <div class="acoes"><a class="btn cheio grande" href="app.html">Entrar no CALL DO IGONES</a></div>
     </div>`;
-  setTimeout(() => location.replace("app.html"), 2500);
+  setTimeout(() => irPara("app.html"), 2500);
 }
 
 function falha(texto) {

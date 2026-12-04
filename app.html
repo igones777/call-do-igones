@@ -3,95 +3,112 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#06070b">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#050407">
   <title>CALL DO IGONES</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/styles/estilo.css">
 </head>
 <body>
-  <!-- só aparece depois de confirmar o login com o servidor -->
-  <div class="telaConta" id="carregando"><main class="centro"><div class="carregandoTela">Conectando…</div></main></div>
+  <div class="fundoArte"><i class="luz l1"></i><i class="luz l2"></i></div>
+
+  <!-- tela de carregamento: o app só aparece depois de o servidor confirmar o login -->
+  <div class="telaCarregando" id="carregando">
+    <div class="marca"><img src="logo.svg" alt=""><div class="barra"><i></i></div><span>Conectando…</span></div>
+  </div>
 
   <div class="app" id="app" hidden>
-    <!-- trilho de servidores (futuro) -->
-    <nav class="trilho" aria-label="Servidores">
-      <div class="bolinha" title="CALL DO IGONES"><img src="logo.svg" alt="CALL DO IGONES"></div>
+    <nav class="trilho" aria-label="Espaços">
+      <div class="itemTrilho ativo" title="CALL DO IGONES"><img src="logo.svg" alt="CALL DO IGONES"></div>
       <div class="sep"></div>
+      <div class="itemTrilho bloq" title="Servidores: em breve" aria-disabled="true"><i data-ic="amigos" data-tam="22"></i></div>
     </nav>
 
-    <!-- barra lateral: canais e painel do usuário -->
     <aside class="lateral">
-      <div class="cab">CALL DO IGONES</div>
-      <div class="itens">
-        <div class="grupo">Geral</div>
-        <div class="canal ativo"><i data-ic="usuario" data-tam="18"></i>Minha conta</div>
-        <div class="grupo">Próximas etapas</div>
-        <div class="canal bloq"><i data-ic="amigos" data-tam="18"></i>Amigos <span class="emBreve">em breve</span></div>
-        <div class="canal bloq"><i data-ic="mensagem" data-tam="18"></i>Mensagens <span class="emBreve">em breve</span></div>
-        <div class="canal bloq"><i data-ic="fone" data-tam="18"></i>Chamadas <span class="emBreve">em breve</span></div>
-      </div>
+      <div class="cab">CALL DO IGONES <small>v0.2</small></div>
+      <div class="itens" id="menuModulos"><!-- montado por src/app/modulos.js --></div>
       <div class="painelUsuario">
-        <div class="avatar" id="avatarMini"></div>
+        <div class="avatar online" id="avatarMini"></div>
         <div class="quem"><b id="nomeMini"></b><small id="nickMini"></small></div>
         <button class="icBtn perigo" id="sairRapido" title="Sair" aria-label="Sair da conta"><i data-ic="sair" data-tam="18"></i></button>
       </div>
     </aside>
 
-    <!-- conteúdo -->
     <main class="principal">
       <div class="cab"><i data-ic="usuario" data-tam="20"></i>Minha conta</div>
       <div class="conteudo">
+        <div class="mensagem info" id="avisoMigracao" hidden></div>
+
         <section class="boasVindas">
+          <small>// painel</small>
           <h2 id="ola"></h2>
-          <p>Sua conta está pronta. Em breve: amigos, mensagens e chamadas por aqui.</p>
+          <p>Seu perfil está pronto. Amigos, conversas e chamadas chegam nas próximas etapas.</p>
         </section>
 
+        <!-- PERFIL -->
         <section class="cartaoApp">
           <div class="perfilTopo"></div>
           <div class="perfilCorpo">
-            <div class="avatar grande" id="avatar"></div>
-            <h3><span id="nome"></span> <span class="nick" id="nick"></span></h3>
+            <div class="perfilCabeca">
+              <label class="trocaFoto" id="trocaFoto" title="Trocar foto de perfil">
+                <div class="avatar grande online" id="avatar"></div>
+                <span class="sobre"><span>Trocar<br>foto</span></span>
+                <input type="file" id="arquivoFoto" accept="image/png,image/jpeg,image/webp,image/gif">
+              </label>
+              <div class="acoesFoto">
+                <button class="btn sec pequeno" id="botaoFoto" type="button"><i data-ic="camera" data-tam="16"></i>Trocar foto</button>
+                <button class="btn perigo pequeno" id="removerFoto" type="button" hidden><i data-ic="lixo" data-tam="16"></i>Remover</button>
+              </div>
+            </div>
+            <div class="perfilNomes">
+              <h3><span id="nome"></span><span class="nick" id="nick"></span><span class="id" id="idPublico" hidden></span></h3>
+              <p class="bio" id="bioTexto"></p>
+            </div>
             <div class="dados">
-              <div><span>E-mail</span><b id="email"></b></div>
-              <div><span>Verificação</span><b class="verificado" id="verificado"></b></div>
-              <div><span>Membro desde</span><b id="desde"></b></div>
-              <div><span>Último acesso</span><b id="ultimo"></b></div>
+              <div><span>Identificador <i class="etiqueta pub">público</i></span><b class="mono" id="identificador"></b></div>
+              <div><span>Membro desde <i class="etiqueta pub">público</i></span><b id="desde"></b></div>
+              <div><span>E-mail <i class="etiqueta">privado</i></span><b id="email"></b></div>
+              <div><span>Verificação <i class="etiqueta">privado</i></span><b class="verificado" id="verificado"></b></div>
+              <div><span>ID da conta <i class="etiqueta">interno</i></span><b class="mono"><span id="uuid" style="all:unset;overflow:hidden;text-overflow:ellipsis"></span><button class="icBtn" id="copiarId" title="Copiar ID" aria-label="Copiar ID da conta" style="margin-left:auto;width:28px;height:28px"><i data-ic="copiar" data-tam="15"></i></button></b></div>
+              <div><span>Último acesso <i class="etiqueta">privado</i></span><b id="ultimo"></b></div>
             </div>
           </div>
         </section>
 
+        <!-- EDITAR PERFIL + SESSÃO -->
         <section class="cartaoApp">
-          <div class="secao">
-            <h3><i data-ic="lapis" data-tam="18"></i>Nome de exibição</h3>
-            <p>É o nome que os outros vão ver. O nome de usuário (@nick) continua único e não muda.</p>
-            <div class="mensagem" id="msgNome" hidden role="alert"></div>
-            <form class="formLinha" id="formNome" novalidate>
-              <div class="entrada"><i data-ic="usuario" data-tam="18"></i><input id="nomeExibicao" maxlength="32" placeholder="Como quer ser chamado"></div>
-              <button class="btn" id="salvarNome" type="submit">Salvar</button>
+          <div class="bloco">
+            <h3><i data-ic="lapis" data-tam="18"></i>Editar perfil público</h3>
+            <p>É o que os outros vão ver. O @nick e o identificador são permanentes.</p>
+            <div class="mensagem" id="msgPerfil" hidden role="alert"></div>
+            <form id="formPerfil" novalidate>
+              <label class="campo"><span>Nome de exibição <small id="contNome"></small></span>
+                <div class="entrada"><i data-ic="usuario" data-tam="18"></i><input id="nomeExibicao" maxlength="32" placeholder="Como quer ser chamado"></div>
+              </label>
+              <label class="campo"><span>Sobre mim <small id="contBio"></small></span>
+                <textarea class="areaTexto" id="bio" maxlength="190" placeholder="Conte um pouco sobre você, seus jogos, seu rolê…"></textarea>
+              </label>
+              <button class="btn" id="salvarPerfil" type="submit"><i data-ic="check" data-tam="18"></i>Salvar alterações</button>
             </form>
           </div>
-          <div class="secao">
+          <div class="bloco">
             <h3><i data-ic="escudo" data-tam="18"></i>Sessão e segurança</h3>
             <p>Saia deste aparelho, ou de todos de uma vez (útil se você entrou num computador que não é seu).</p>
             <div class="mensagem" id="msgSessao" hidden role="alert"></div>
             <div class="acoes">
               <button class="btn sec" id="sair"><i data-ic="sair" data-tam="18"></i>Sair</button>
               <button class="btn perigo" id="sairTodos"><i data-ic="dispositivos" data-tam="18"></i>Sair de todos os aparelhos</button>
-              <a class="btn sec" href="esqueci-senha.html">Trocar senha por e-mail</a>
+              <a class="btn sec" href="esqueci-senha.html"><i data-ic="chave" data-tam="18"></i>Trocar senha por e-mail</a>
             </div>
           </div>
         </section>
 
+        <!-- PRÓXIMAS ETAPAS (informativo, vem do registro de módulos) -->
         <section class="cartaoApp">
-          <div class="secao">
-            <h3><i data-ic="fone" data-tam="18"></i>Vem aí</h3>
-            <p>A arquitetura já está pronta para as próximas etapas:</p>
-            <div class="proximos">
-              <div><i data-ic="amigos" data-tam="20"></i><b>Amigos</b>Adicionar pelo @nick</div>
-              <div><i data-ic="mensagem" data-tam="20"></i><b>Mensagens</b>Conversas em tempo real</div>
-              <div><i data-ic="fone" data-tam="20"></i><b>Chamadas</b>Voz com os amigos</div>
-            </div>
+          <div class="bloco">
+            <h3><i data-ic="raio" data-tam="18"></i>Vem aí</h3>
+            <p>A estrutura já está preparada para estas funcionalidades:</p>
+            <div class="proximos" id="proximos"></div>
           </div>
         </section>
       </div>

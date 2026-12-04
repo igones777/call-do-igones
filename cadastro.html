@@ -3,20 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#06070b">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#050407">
   <title>Criar conta · CALL DO IGONES</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/styles/estilo.css">
 </head>
 <body class="telaConta">
-  <div class="fundoArte"><i class="bolha b1"></i><i class="bolha b2"></i><i class="bolha b3"></i></div>
-  <header class="topo"><a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a></header>
+  <div class="fundoArte"><i class="luz l1"></i><i class="luz l2"></i><i class="luz l3"></i></div>
+  <header class="topo"><div class="barraTopo"><a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a><a class="btn sec pequeno" href="index.html">Início</a></div></header>
 
   <main class="centro">
     <section class="cartao" id="cartao">
-      <h1>Criar uma conta</h1>
-      <p class="sub">Escolha seu nome de usuário: ele é só seu.</p>
+      <div class="cabCartao">
+        <div class="ic"><i data-ic="estrela" data-tam="26"></i></div>
+        <h1>Criar uma conta</h1>
+        <p class="sub">Escolha seu @nick: ninguém mais vai poder usar.</p>
+      </div>
 
       <div class="mensagem" id="msg" hidden role="alert"></div>
 
@@ -25,6 +28,10 @@
           <div class="entrada comPrefixo"><i data-ic="usuario" data-tam="18"></i><b class="prefixo">@</b>
             <input id="nick" autocomplete="username" maxlength="20" placeholder="seunick" required spellcheck="false" autocapitalize="off"></div>
           <small class="dicaCampo" id="dicaNick">3 a 20 caracteres: letras, números, ponto e sublinhado.</small>
+        </label>
+        <label class="campo"><span>Nome de exibição <small>opcional</small></span>
+          <div class="entrada"><i data-ic="lapis" data-tam="18"></i>
+            <input id="nome" autocomplete="nickname" maxlength="32" placeholder="Como a galera vai te ver"></div>
         </label>
         <label class="campo"><span>E-mail <em>*</em></span>
           <div class="entrada"><i data-ic="email" data-tam="18"></i>

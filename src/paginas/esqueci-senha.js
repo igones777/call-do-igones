@@ -3,11 +3,10 @@
 //  A resposta é sempre a mesma, exista ou não a conta: assim ninguém
 //  descobre quais e-mails estão cadastrados.
 // =====================================================================
-import { $, mensagem, comCarregando, pintarIcones, avisoSeNaoConfigurado, esperarParaReenviar, icone, escapar } from "../ui/ui.js";
+import { $, mensagem, comCarregando, iniciarPagina, esperarParaReenviar, icone, escapar } from "../ui/ui.js";
 import { pedirRecuperacao, REGRAS } from "../services/auth.js";
 
-pintarIcones();
-avisoSeNaoConfigurado();
+iniciarPagina();
 const msg = $("#msg");
 
 $("#form").addEventListener("submit", (e) => {

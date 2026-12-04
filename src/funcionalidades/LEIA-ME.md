@@ -4,20 +4,14 @@ Cada funcionalidade nova entra como uma pasta própria aqui, sem mexer no login:
 
 ```
 src/funcionalidades/
-  amigos/      → amigos.js (serviço) + telas
-  mensagens/   → mensagens.js (serviço, Supabase Realtime) + telas
-  chamadas/    → chamadas.js (WebRTC; sinalização via Supabase Realtime) + telas
+  amigos/         → lista de amigos + solicitações (aceitar/recusar)
+  mensagens/      → conversas privadas em tempo real (Supabase Realtime)
+  chamadas/       → voz, vídeo e compartilhar tela (WebRTC)
+  notificacoes/   → avisos em tempo real
 ```
 
-## Regras da arquitetura
+Cada pasta terá um `index.js` exportando `montar(elemento, { usuario, perfil })`. Para aparecer no app, basta ativar o módulo em `src/app/modulos.js`.
 
-1. **Backend só nos serviços.** As telas nunca chamam o `supabase` direto: usam funções de um arquivo de serviço (como `src/services/auth.js` e `src/services/perfis.js`).
-2. **Identidade = `perfis.id`** (o mesmo id de `auth.users`). Amigos, mensagens e chamadas referenciam `perfis(id)`, e a busca é feita pelo `@nick` (que é único).
-3. **Banco versionado.** Cada mudança vira um arquivo novo em `supabase/migrations/`: `002_amigos.sql`, `003_mensagens.sql`… Sempre com RLS ligado e políticas do tipo "só participantes leem".
-4. **Páginas protegidas** começam com `await exigirLogin()` (de `src/ui/protecao.js`).
+O plano completo (tabelas, regras de segurança, tempo real, WebRTC) está em [`docs/ARQUITETURA.md`](../../docs/ARQUITETURA.md).
 
-## Esboço do que vem (referência)
-
-- `002_amigos.sql`: tabela `amizades (de uuid, para uuid, status 'pendente'|'aceita', criado_em)` com RLS "só os dois envolvidos".
-- `003_mensagens.sql`: `conversas`, `participantes`, `mensagens`; Realtime ligado na tabela `mensagens`.
-- Chamadas: WebRTC no navegador. A sinalização (oferta/resposta/ICE) vai por um canal do Supabase Realtime, e o servidor TURN fica para produção.
+**Ainda não implementado:** por enquanto essas funcionalidades aparecem no app apenas como "em breve".

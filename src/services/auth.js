@@ -75,15 +75,16 @@ export async function nickDisponivel(nick) {
   return data === true;
 }
 
-export async function cadastrar({ nick, email, senha }) {
+export async function cadastrar({ nick, email, senha, nome }) {
   exigirConfig();
   nick = nick.trim(); email = email.trim().toLowerCase();
+  nome = (nome || "").trim().slice(0, 32);
   const problema = validarNick(nick) || (!REGRAS.email.test(email) && "Esse e-mail não parece válido.") || validarSenha(senha);
   if (problema) throw new Error(problema);
   if (!(await nickDisponivel(nick))) throw new Error("O nome de usuário @" + nick + " já está em uso. Escolha outro.");
   const { data, error } = await supabase.auth.signUp({
     email, password: senha,
-    options: { data: { nick }, emailRedirectTo: urlDaPagina("confirmar.html") },
+    options: { data: nome ? { nick, nome } : { nick }, emailRedirectTo: urlDaPagina("confirmar.html") },
   });
   if (error) falhar(error);
   // Proteção contra descobrir e-mails cadastrados: se o e-mail já existe,

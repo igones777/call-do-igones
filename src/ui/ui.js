@@ -24,6 +24,19 @@ const ICONES = {
   usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   dispositivos: '<rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="17" y="8" width="5" height="12" rx="1"/>',
   lapis: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+  lixo: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  copiar: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  video: '<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  tela: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M9 10l3-3 3 3M12 7v6"/>',
+  sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  addAmigo: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  raio: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  chave: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  id: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h4M14 14h3"/>',
+  estrela: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  seta: '<path d="M5 12h14M12 5l7 7-7 7"/>',
 };
 export const icone = (nome, tam = 20) =>
   `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
@@ -97,3 +110,52 @@ export function avisoSeNaoConfigurado() {
 
 // lê parâmetros do endereço (?token_hash=...&type=...)
 export const parametro = (nome) => new URLSearchParams(location.search).get(nome);
+
+// ---------- avisos flutuantes (toast) ----------
+export function toast(texto, tipo = "ok", ms = 3200) {
+  let pilha = document.querySelector(".toasts");
+  if (!pilha) { pilha = document.createElement("div"); pilha.className = "toasts"; pilha.setAttribute("role", "status"); document.body.appendChild(pilha); }
+  const t = document.createElement("div");
+  t.className = "toast " + tipo;
+  t.innerHTML = icone(tipo === "ok" ? "check" : tipo === "erro" ? "alerta" : "sino", 18) + "<span></span>";
+  t.querySelector("span").textContent = texto;
+  pilha.appendChild(t);
+  setTimeout(() => { t.classList.add("some"); setTimeout(() => t.remove(), 300); }, ms);
+}
+
+// ---------- transição suave entre páginas ----------
+// Ao clicar num link interno (.html), a página some com fade antes de trocar.
+export function ligarTransicoes() {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.target === "_blank") return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || !/\.html$/.test(url.pathname) || (url.pathname === location.pathname && url.hash)) return;
+    e.preventDefault();
+    document.body.classList.add("saindo");
+    setTimeout(() => { location.href = url.href; }, 170);
+  });
+  // ao voltar pelo botão "voltar" do navegador, a página não pode ficar apagada
+  addEventListener("pageshow", () => document.body.classList.remove("saindo"));
+}
+
+// ---------- sai com transição (para redirecionamentos feitos pelo código) ----------
+export function irPara(pagina) {
+  document.body.classList.add("saindo");
+  setTimeout(() => location.replace(pagina), 170);
+}
+
+// ---------- revela elementos ao rolar a página ----------
+export function revelarAoRolar(seletor = ".revelar") {
+  const els = document.querySelectorAll(seletor);
+  if (!("IntersectionObserver" in window)) { els.forEach((el) => el.classList.add("visivel")); return; }
+  const obs = new IntersectionObserver((itens) => itens.forEach((i) => { if (i.isIntersecting) { i.target.classList.add("visivel"); obs.unobserve(i.target); } }), { threshold: .12 });
+  els.forEach((el) => obs.observe(el));
+}
+
+// ---------- preparação comum de todas as páginas ----------
+export function iniciarPagina() {
+  pintarIcones();
+  ligarTransicoes();
+  avisoSeNaoConfigurado();
+}

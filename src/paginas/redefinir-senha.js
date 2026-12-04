@@ -3,12 +3,12 @@
 //  1) valida o link (token de uso único, vale 1 hora)
 //  2) pede a nova senha  3) salva e desconecta os outros aparelhos
 // =====================================================================
-import { $, icone, mensagem, comCarregando, ligarMostrarSenha, ligarForcaSenha, parametro, avisoSeNaoConfigurado, escapar } from "../ui/ui.js";
+import { $, icone, mensagem, comCarregando, ligarMostrarSenha, ligarForcaSenha, parametro, iniciarPagina, escapar, irPara } from "../ui/ui.js";
 import { validarLinkRecuperacao, usuarioAtual, definirNovaSenha, validarSenha, sair } from "../services/auth.js";
 
 // lido logo de cara, antes do cliente do Supabase limpar o endereço
 const HASH = new URLSearchParams(location.hash.slice(1));
-avisoSeNaoConfigurado();
+iniciarPagina();
 const cartao = $("#cartao");
 
 function linkInvalido(texto) {
@@ -55,7 +55,7 @@ function formulario() {
         await definirNovaSenha(senha);
         // encerra também esta sessão temporária e pede login com a senha nova
         await sair("local");
-        location.replace("entrar.html?aviso=senhaTrocada");
+        irPara("entrar.html?aviso=senhaTrocada");
       } catch (erro) { mensagem($("#msg"), erro.message); }
     });
   });

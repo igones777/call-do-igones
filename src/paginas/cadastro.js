@@ -2,15 +2,14 @@
 //  CADASTRO — nick único + e-mail + senha. Depois de criar, mostra a
 //  tela "confirme seu e-mail" (a conta só entra depois de confirmar).
 // =====================================================================
-import { $, mensagem, comCarregando, ligarMostrarSenha, ligarForcaSenha, pintarIcones, avisoSeNaoConfigurado, esperarParaReenviar, icone, escapar } from "../ui/ui.js";
+import { $, mensagem, comCarregando, ligarMostrarSenha, ligarForcaSenha, iniciarPagina, esperarParaReenviar, icone, escapar } from "../ui/ui.js";
 import { cadastrar, nickDisponivel, validarNick, validarSenha, reenviarConfirmacao, REGRAS } from "../services/auth.js";
 import { configurado } from "../lib/supabase.js";
 import { redirecionarSeLogado } from "../ui/protecao.js";
 
-pintarIcones();
+iniciarPagina();
 ligarMostrarSenha();
 ligarForcaSenha($("#senha"), $("#forca"));
-avisoSeNaoConfigurado();
 redirecionarSeLogado();
 
 const msg = $("#msg");
@@ -27,7 +26,7 @@ $("#nick").addEventListener("input", () => {
   const problema = validarNick(nick);
   if (problema) { dica.textContent = problema; dica.className = "dicaCampo ruim"; return; }
   if (!configurado) { dica.textContent = "Formato válido."; dica.className = "dicaCampo"; return; }
-  dica.textContent = "Verificando…"; dica.className = "dicaCampo";
+  dica.textContent = "Verificando disponibilidade…"; dica.className = "dicaCampo verificando";
   const consulta = ++ultimaConsulta;
   espera = setTimeout(async () => {
     try {
@@ -49,7 +48,7 @@ $("#form").addEventListener("submit", (e) => {
   if (problema) return mensagem(msg, problema);
   comCarregando($("#botao"), async () => {
     try {
-      const r = await cadastrar({ nick, email, senha });
+      const r = await cadastrar({ nick, email, senha, nome: $("#nome").value });
       mostrarVerifique(r.email);
     } catch (erro) { mensagem(msg, erro.message); }
   });
@@ -67,7 +66,7 @@ function mostrarVerifique(email) {
         <button class="btn sec cheio" id="reenviar">Reenviar e-mail</button>
         <a class="btn cheio" href="entrar.html?email=${encodeURIComponent(email)}">Ir para o login</a>
       </div>
-      <p class="troca" style="margin:18px 0 0">Não chegou? Veja a pasta de spam. Se este e-mail já tinha conta, nenhum link novo é enviado: faça login ou recupere a senha.</p>
+      <p class="rodapeEstado">Não chegou? Veja a pasta de spam. Se este e-mail já tinha conta, nenhum link novo é enviado: faça login ou recupere a senha.</p>
     </div>`;
   const b = $("#reenviar");
   esperarParaReenviar(b, 60);
