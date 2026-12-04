@@ -1,0 +1,14 @@
+# dependências e build
+node_modules/
+dist/
+
+# variáveis de ambiente (NUNCA enviar para o GitHub)
+.env
+.env.*
+!.env.example
+
+# sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

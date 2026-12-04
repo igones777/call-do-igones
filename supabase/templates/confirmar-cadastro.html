@@ -1,0 +1,15 @@
+<!--
+  Supabase > Authentication > Emails (Templates) > "Confirm signup"
+  Assunto sugerido: Confirme seu e-mail no CALL DO IGONES
+  Cole TODO este conteúdo no corpo da mensagem.
+-->
+<div style="margin:0;padding:32px 12px;background:#0b0d12;font-family:Segoe UI,Arial,sans-serif;color:#e6e9f2">
+  <div style="max-width:480px;margin:0 auto;background:#14171f;border:1px solid #262b38;border-radius:16px;padding:32px;text-align:center">
+    <div style="font-size:22px;font-weight:800;letter-spacing:.5px;color:#ffffff">CALL DO <span style="color:#3b82f6">IGONES</span></div>
+    <h1 style="font-size:20px;margin:24px 0 8px;color:#ffffff">Confirme seu e-mail</h1>
+    <p style="color:#a7afc2;line-height:1.5;margin:0 0 24px">Falta só um passo para ativar sua conta. Clique no botão abaixo para confirmar que este e-mail é seu.</p>
+    <a href="{{ .SiteURL }}/confirmar.html?token_hash={{ .TokenHash }}&type=email"
+       style="display:inline-block;background:#3b82f6;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 28px;border-radius:10px">Confirmar e-mail</a>
+    <p style="color:#6b7389;font-size:12px;line-height:1.5;margin:28px 0 0">Se você não criou uma conta no CALL DO IGONES, ignore este e-mail.</p>
+  </div>
+</div>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#06070b">
+  <title>Entrar · CALL DO IGONES</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/styles/estilo.css">
+</head>
+<body class="telaConta">
+  <div class="fundoArte"><i class="bolha b1"></i><i class="bolha b2"></i><i class="bolha b3"></i></div>
+  <header class="topo"><a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a></header>
+
+  <main class="centro">
+    <section class="cartao">
+      <h1>Boas-vindas de volta!</h1>
+      <p class="sub">Que bom te ver de novo por aqui.</p>
+
+      <div class="mensagem" id="msg" hidden role="alert"></div>
+
+      <form id="form" novalidate>
+        <label class="campo"><span>E-mail <em>*</em></span>
+          <div class="entrada"><i data-ic="email" data-tam="18"></i>
+            <input id="email" type="email" autocomplete="email" placeholder="voce@email.com" required></div>
+        </label>
+        <label class="campo"><span>Senha <em>*</em></span>
+          <div class="entrada comOlho"><i data-ic="cadeado" data-tam="18"></i>
+            <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
+            <button type="button" class="olho" data-mostrar="senha"></button></div>
+        </label>
+        <div class="linhaExtra">
+          <label class="marcar"><input type="checkbox" id="manter" checked> Manter conectado</label>
+          <a class="link" href="esqueci-senha.html">Esqueci minha senha</a>
+        </div>
+        <button class="btn cheio grande" type="submit" id="botao">Entrar</button>
+      </form>
+
+      <p class="troca">Precisa de uma conta? <a href="cadastro.html">Cadastre-se</a></p>
+    </section>
+  </main>
+  <script type="module" src="/src/paginas/entrar.js"></script>
+</body>
+</html>

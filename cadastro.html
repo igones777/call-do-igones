@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#06070b">
+  <title>Criar conta · CALL DO IGONES</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/styles/estilo.css">
+</head>
+<body class="telaConta">
+  <div class="fundoArte"><i class="bolha b1"></i><i class="bolha b2"></i><i class="bolha b3"></i></div>
+  <header class="topo"><a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a></header>
+
+  <main class="centro">
+    <section class="cartao" id="cartao">
+      <h1>Criar uma conta</h1>
+      <p class="sub">Escolha seu nome de usuário: ele é só seu.</p>
+
+      <div class="mensagem" id="msg" hidden role="alert"></div>
+
+      <form id="form" novalidate>
+        <label class="campo" id="campoNick"><span>Nome de usuário <em>*</em></span>
+          <div class="entrada comPrefixo"><i data-ic="usuario" data-tam="18"></i><b class="prefixo">@</b>
+            <input id="nick" autocomplete="username" maxlength="20" placeholder="seunick" required spellcheck="false" autocapitalize="off"></div>
+          <small class="dicaCampo" id="dicaNick">3 a 20 caracteres: letras, números, ponto e sublinhado.</small>
+        </label>
+        <label class="campo"><span>E-mail <em>*</em></span>
+          <div class="entrada"><i data-ic="email" data-tam="18"></i>
+            <input id="email" type="email" autocomplete="email" placeholder="voce@email.com" required></div>
+        </label>
+        <label class="campo"><span>Senha <em>*</em></span>
+          <div class="entrada comOlho"><i data-ic="cadeado" data-tam="18"></i>
+            <input id="senha" type="password" autocomplete="new-password" placeholder="Mínimo de 8, com letras e números" required>
+            <button type="button" class="olho" data-mostrar="senha"></button></div>
+          <div class="forca" id="forca"><div class="barras"><i></i><i></i><i></i></div><span></span></div>
+        </label>
+        <label class="campo"><span>Confirmar senha <em>*</em></span>
+          <div class="entrada"><i data-ic="cadeado" data-tam="18"></i>
+            <input id="confirmar" type="password" autocomplete="new-password" placeholder="Digite a senha de novo" required></div>
+        </label>
+        <button class="btn cheio grande" type="submit" id="botao">Criar conta</button>
+      </form>
+
+      <p class="troca">Já tem uma conta? <a href="entrar.html">Entrar</a></p>
+    </section>
+  </main>
+  <script type="module" src="/src/paginas/cadastro.js"></script>
+</body>
+</html>
