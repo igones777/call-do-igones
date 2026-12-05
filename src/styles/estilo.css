@@ -906,3 +906,11 @@ button.canal:hover { background: rgba(148, 163, 184, .07); color: var(--texto); 
 .listaAtalhos { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--suave); }
 .listaAtalhos small { font-size: 12.5px; }
 .listaAtalhos kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--borda); background: var(--painel2); color: var(--branco); font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.6; text-align: center; }
+
+/* tela indo sem som (janela de jogo): oferece o som do PC */
+.avisoSomTela { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 10px 14px; border-radius: 14px; background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .35); color: #FCD34D; }
+.avisoSomTela > span { flex: 1; display: grid; gap: 2px; font-size: 13.5px; color: var(--branco); }
+.avisoSomTela small { color: var(--cinza); font-size: 12.5px; line-height: 1.45; }
+.avisoSomTela small b { color: var(--branco); }
+.avisoSomTela .btn { flex: none; }
+.painelChamada.mini .avisoSomTela small { display: none; }

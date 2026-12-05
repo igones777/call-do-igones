@@ -38,7 +38,7 @@ const ATALHOS = [
   ["M", "Ligar/desligar o microfone"],
   ["V", "Ligar/desligar a câmera"],
   ["S", "Compartilhar a tela / parar"],
-  ["O", "Pausar/voltar o som da transmissão"],
+  ["O", "Pausar/voltar o som da transmissão (ou adicionar o som do PC)"],
   ["N", "Minimizar/expandir a chamada"],
   ["X", "Sair da chamada"],
   ["A", "Atender (quando estiver tocando)"],
@@ -240,6 +240,10 @@ function desenharPainel() {
       <div class="gradePessoas" id="gradePessoas"></div>
     </div>
     <div id="audiosChamada" hidden></div>
+    <div class="avisoSomTela" id="avisoSomTela" hidden>
+      ${icone("mudo", 18)}<span><b>Sua tela está indo sem som.</b><small>O Chrome não pega o som de uma janela sozinha. Escolha <b>Tela inteira</b> e ligue <b>Compartilhar áudio do sistema</b>: só o som é usado, a imagem continua a do jogo.</small></span>
+      <button class="btn pequeno" data-c="somPc">Adicionar o som do PC</button>
+    </div>
     <div class="controlesChamada">
       <button class="controle" data-c="mic" aria-label="Microfone"></button>
       <button class="controle" data-c="cam" aria-label="Câmera"></button>
@@ -395,6 +399,14 @@ function pintarControles() {
   p.querySelector('[data-c="tela"]').hidden = !podeCompartilharTela();
   p.querySelector('[data-c="somTela"]').hidden = !sessao?.local.telaAudio;
   p.querySelector('[data-c="adicionar"]').disabled = !sessao;
+  p.querySelector("#avisoSomTela").hidden = !(sessao?.local.telaVideo && !sessao.local.telaAudio && pref.audioTela && !/Mac/i.test(navigator.platform));
+}
+
+async function adicionarSomDoPc() {
+  const r = await sessao.adicionarSomDoPc();
+  if (r.aviso) toast(r.aviso, "erro", 9000);
+  else if (r.ok) toast("Som do PC adicionado à transmissão.", "ok");
+  pintarControles();
 }
 
 function abrirPop(id) {
@@ -440,6 +452,7 @@ async function aoClicarPainel(e) {
     if (c === "mic") sessao.alternarMicrofone();
     if (c === "cam") await sessao.alternarCamera();
     if (c === "somTela") sessao.alternarAudioTela();
+    if (c === "somPc") await adicionarSomDoPc();
     if (c === "tela") {
       if (sessao.local.telaVideo) await sessao.pararTela();
       else abrirPop("popTela");
@@ -447,8 +460,8 @@ async function aoClicarPainel(e) {
     if (c === "comecarTela") {
       fecharPops();
       const r = await sessao.compartilharTela({ audio: pref.audioTela, qualidade: pref.qualidade });
-      if (r.ok && r.aviso) toast(r.aviso, "erro", 12000);
-      else if (r.ok) toast(r.comAudio ? "Transmitindo a tela com áudio." : "Transmitindo a tela (sem áudio).", "ok");
+      if (r.ok && r.aviso && !(r.superficie === "window" && !r.comAudio)) toast(r.aviso, "erro", 12000);
+      else if (r.ok) toast(r.comAudio ? "Transmitindo a tela com áudio." : "Transmitindo a tela (sem áudio).", r.comAudio ? "ok" : "info");
     }
     if (c === "convidar") {
       b.disabled = true;
@@ -485,12 +498,13 @@ async function aoApertarTecla(e) {
     if (tecla === "M") { sessao.alternarMicrofone(); toast(sessao.estado.mic ? "Microfone ligado." : "Microfone desligado.", "info", 1500); }
     if (tecla === "V") await sessao.alternarCamera();
     if (tecla === "O" && sessao.local.telaAudio) { sessao.alternarAudioTela(); toast(sessao.estado.telaAudio ? "Som da transmissão ligado." : "Som da transmissão pausado.", "info", 1500); }
+    else if (tecla === "O" && sessao.local.telaVideo) await adicionarSomDoPc();
     if (tecla === "S") {
       if (sessao.local.telaVideo) await sessao.pararTela();
       else if (podeCompartilharTela()) {
         fecharPops();
         const r = await sessao.compartilharTela({ audio: pref.audioTela, qualidade: pref.qualidade });
-        if (r.ok && r.aviso) toast(r.aviso, "erro", 12000);
+        if (r.ok && r.aviso && !(r.superficie === "window" && !r.comAudio)) toast(r.aviso, "erro", 12000);
         else if (r.ok) toast(sessao.local.telaAudio ? "Transmitindo a tela com áudio." : "Transmitindo a tela (sem áudio).", "ok");
       }
     }

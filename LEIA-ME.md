@@ -126,7 +126,7 @@ No painel do Supabase dá para conferir:
 ### 5.2 Tela compartilhada com áudio
 
 - No botão de tela, deixe ligado **Compartilhar áudio** e escolha a qualidade (Automática, 1080p 30 ou 1080p 60).
-- **Windows (Chrome/Edge):** tela inteira → ligue "Compartilhar áudio do sistema"; aba → "Compartilhar áudio da aba". Janela de jogo: o som só vem nas versões mais novas do Chrome/Edge; se não vier, o app avisa e você pode compartilhar a tela inteira.
+- **Windows (Chrome/Edge):** tela inteira → ligue "Compartilhar áudio do sistema"; aba → "Compartilhar áudio da aba". **Janela do jogo:** o Chrome não pega o som de uma janela sozinha, então aparece **Adicionar o som do PC** (ou `Alt+O`). Escolha "Tela inteira" e ligue "Compartilhar áudio do sistema": só o som é usado, a imagem continua a da janela do jogo, e as vozes da chamada ficam de fora.
 - **macOS:** o sistema só libera o som de **abas** do navegador.
 - Silenciar o microfone **não** corta o som da transmissão, e vice-versa. Cada pessoa ajusta em **Volumes** o volume das vozes e o da transmissão separadamente.
 - O som da própria chamada não vai junto com o som do sistema (sem eco) no Chrome/Edge atuais; em versões antigas o app avisa para usar fone.

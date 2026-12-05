@@ -192,6 +192,23 @@ window.etapaIndependencia = async () => {
   return resultados;
 };
 
+// passo 3b: janela de jogo (sem som) + "Adicionar o som do PC" (segunda captura, só o áudio)
+window.etapaSomDoPc = async () => {
+  await sessoes.P1.pararTela();
+  const r = await sessoes.P1.compartilharTela({ audio: false, qualidade: "fluidez", estaAba: true });
+  await esperar(2500);
+  const antes = await variacao("P2", "P1", "telaAudio", 2000);
+  checar("Tela compartilhada sem som: nada chega no canal de transmissão", r.ok && !r.comAudio && antes.energia === 0, `energia ${antes.energia}`);
+  const s = await sessoes.P1.adicionarSomDoPc({ estaAba: true });
+  checar("Som do PC adicionado com uma segunda captura", s.ok && Boolean(sessoes.P1.local.telaAudio), JSON.stringify(s));
+  await esperar(2500);
+  for (const quem of ["P2", "P3"]) {
+    const v = await variacao(quem, "P1", "telaVideo", 2000), a = await variacao(quem, "P1", "telaAudio", 2000);
+    checar(`${quem} recebe a imagem da tela + o som do PC`, v.quadros > 0 && a.energia > 0, `${v.quadros} quadros, energia ${a.energia}`);
+  }
+  return resultados;
+};
+
 // passo 4: alguém sai e volta no meio da transmissão
 window.etapaSaiEntra = async () => {
   await sessoes.P3.desligar();

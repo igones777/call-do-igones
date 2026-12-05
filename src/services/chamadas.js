@@ -105,7 +105,9 @@ export const QUALIDADES = {
 /** Explica por que o áudio da tela não veio, conforme o que foi escolhido. */
 function motivoSemAudio(superficie) {
   if (superficie === "browser") return "O áudio não veio: ao escolher a aba, deixe ligada a opção \"Compartilhar áudio da aba\".";
-  if (superficie === "window") return "Este navegador/sistema não captura o som de uma janela sozinha. Para transmitir o som, compartilhe a tela inteira" + (ehMac() ? " (no Windows) ou uma aba." : " e ligue \"Compartilhar áudio do sistema\", ou compartilhe uma aba.");
+  if (superficie === "window") return ehMac()
+    ? "O macOS não deixa o navegador capturar o som de uma janela. Para transmitir com som, compartilhe uma aba do navegador."
+    : "O Chrome não pega o som de uma janela sozinha. Clique em \"Adicionar o som do PC\" na chamada para mandar o som do jogo junto.";
   if (ehMac()) return "O macOS não deixa o navegador capturar o som do sistema. Para transmitir com som, compartilhe uma aba do navegador.";
   return "O áudio não veio: na janela de compartilhamento, ligue \"Compartilhar áudio do sistema\".";
 }
@@ -403,11 +405,59 @@ export class SessaoChamada {
     this.enviarEstado();
 
     const superficie = video.getSettings().displaySurface;
+    this.superficieTela = superficie;
     let aviso = null;
     if (audio && !somTela) aviso = motivoSemAudio(superficie);
     else if (somTela && superficie === "monitor" && !navigator.mediaDevices.getSupportedConstraints?.().restrictOwnAudio)
       aviso = "Seu navegador não separa o som da chamada do som do sistema: as outras pessoas podem ouvir a própria voz de volta. Use fone de ouvido, atualize o Chrome/Edge ou compartilhe uma janela/aba.";
     return { ok: true, aviso, superficie, comAudio: Boolean(somTela) };
+  }
+
+  /**
+   * O Chrome no Windows não captura o som de UMA janela (ex.: o jogo). Aqui a
+   * imagem continua sendo a da janela e o som vem de uma segunda captura, da
+   * tela inteira com "Compartilhar áudio do sistema", da qual só o áudio é
+   * usado. O som da própria chamada fica de fora (restrictOwnAudio): sem eco.
+   */
+  async adicionarSomDoPc({ estaAba = false } = {}) {
+    if (!this.local.telaVideo) throw new Error("Comece a compartilhar a tela primeiro.");
+    if (this.local.telaAudio) return { ok: true };
+    let fluxo;
+    try {
+      fluxo = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: {
+          echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+          channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 },
+          suppressLocalAudioPlayback: false, restrictOwnAudio: !estaAba,
+        },
+        systemAudio: "include",
+        selfBrowserSurface: estaAba ? "include" : "exclude",
+        preferCurrentTab: estaAba,
+        monitorTypeSurfaces: "include",
+        surfaceSwitching: "exclude",
+      });
+    } catch (e) {
+      if (e?.name === "NotAllowedError") return { ok: false };
+      throw new Error("Não consegui pegar o som do PC: " + (e?.message || e));
+    }
+    const som = fluxo.getAudioTracks()[0] || null;
+    fluxo.getVideoTracks().forEach((v) => v.stop());   // dessa captura só interessa o som
+    if (!som) return { ok: false, aviso: "O som não veio: escolha \"Tela inteira\" e ligue \"Compartilhar áudio do sistema\" antes de clicar em Compartilhar." };
+    if (!this.local.telaVideo) { som.stop(); return { ok: false }; }   // parou a tela enquanto escolhia
+    som.contentHint = "music";
+    som.onended = async () => {   // parou só o som (pela barra do Chrome): a imagem continua
+      if (this.local.telaAudio !== som) return;
+      this.local.telaAudio = null; this.estado.telaAudio = false;
+      await this.trocarFaixa("telaAudio", null);
+      this.eventos.midiaLocal?.(this.local);
+      this.enviarEstado();
+    };
+    this.local.telaAudio = som; this.estado.telaAudio = true;
+    await this.trocarFaixa("telaAudio", som);
+    this.eventos.midiaLocal?.(this.local);
+    this.enviarEstado();
+    return { ok: true };
   }
 
   /** Silencia/volta o áudio da transmissão sem parar o vídeo nem mexer no microfone. */
