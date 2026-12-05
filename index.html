@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#050407">
+  <meta name="theme-color" content="#080A10">
   <meta name="description" content="CALL DO IGONES: converse, faça chamadas e compartilhe momentos com seus amigos em um só lugar.">
   <title>CALL DO IGONES · Seu espaço. Sua galera. Sua conexão.</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -49,7 +49,7 @@
       </div>
 
       <!-- ilustração da plataforma (desenho, sem dados reais) -->
-      <div class="vitrine" aria-hidden="true">
+      <div class="vitrine" aria-hidden="true" id="vitrine">
         <div class="janela">
           <div class="jTrilho"><i></i><i></i><i></i><i></i></div>
           <div class="jCorpo">
@@ -60,7 +60,7 @@
               <div class="jTela"><span class="bola"></span></div>
               <div class="jTela"><span class="bola"></span></div>
             </div>
-            <div class="jControles"><i></i><i></i><i></i><i></i></div>
+            <div class="jControles"><i><i data-ic="mic" data-tam="16"></i></i><i><i data-ic="video" data-tam="16"></i></i><i><i data-ic="tela" data-tam="16"></i></i><i><i data-ic="desligar" data-tam="16"></i></i></div>
           </div>
         </div>
         <div class="flutuante f1"><i data-ic="fone" data-tam="18"></i>Chamada em grupo</div>
@@ -68,44 +68,46 @@
       </div>
     </section>
 
+    <div class="faixa" aria-hidden="true"><div><span>Voz</span><span>Vídeo</span><span>Compartilhar tela</span><span>Mensagens</span><span>Amigos</span><span>Notificações</span><span>@nick único</span><span>E-mail verificado</span><span>Voz</span><span>Vídeo</span><span>Compartilhar tela</span><span>Mensagens</span><span>Amigos</span><span>Notificações</span><span>@nick único</span><span>E-mail verificado</span></div></div>
+
     <section class="secao" id="recursos">
       <div class="titulo revelar">
-        <small>// recursos</small>
+        <small>Recursos</small>
         <h2>Tudo o que a sua galera precisa</h2>
         <p>A base está no ar e o resto chega por etapas, sempre com segurança em primeiro lugar.</p>
       </div>
       <div class="recursos">
-        <article class="recurso destaque revelar">
+        <article class="recurso holofote destaque revelar">
           <div class="ic"><i data-ic="escudo" data-tam="24"></i></div>
           <h3>Conta e perfil <span class="disponivel">disponível</span></h3>
           <p>Cadastro com @nick exclusivo, e-mail verificado, foto de perfil, nome de exibição e identificador próprio. Sua identidade na plataforma começa aqui.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="amigos" data-tam="24"></i></div>
           <h3>Amigos <span class="emBreve">em breve</span></h3>
           <p>Adicione pelo @nick, aceite ou recuse pedidos e veja quem está online.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="mensagem" data-tam="24"></i></div>
           <h3>Conversas <span class="emBreve">em breve</span></h3>
           <p>Mensagens privadas em tempo real, direto ao ponto.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="fone" data-tam="24"></i></div>
           <h3>Chamadas de voz <span class="emBreve">em breve</span></h3>
           <p>Entre na call com um clique e áudio limpo.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="video" data-tam="24"></i></div>
           <h3>Vídeo <span class="emBreve">em breve</span></h3>
           <p>Câmera ligada para ver a galera de perto.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="tela" data-tam="24"></i></div>
           <h3>Compartilhar tela <span class="emBreve">em breve</span></h3>
           <p>Mostre o jogo, o trabalho ou aquele vídeo.</p>
         </article>
-        <article class="recurso revelar">
+        <article class="recurso holofote revelar">
           <div class="ic"><i data-ic="sino" data-tam="24"></i></div>
           <h3>Notificações <span class="emBreve">em breve</span></h3>
           <p>Saiba na hora quando alguém te chamar.</p>
@@ -115,20 +117,20 @@
 
     <section class="secao" id="como">
       <div class="titulo revelar">
-        <small>// como funciona</small>
+        <small>Como funciona</small>
         <h2>Em menos de um minuto você está dentro</h2>
       </div>
       <div class="passos">
-        <div class="passo revelar"><h3>Crie sua conta</h3><p>Escolha um @nick que ninguém mais pode ter, informe seu e-mail e crie uma senha.</p></div>
-        <div class="passo revelar"><h3>Confirme o e-mail</h3><p>Enviamos um link para provar que o e-mail é seu. Sem isso, a conta não entra.</p></div>
-        <div class="passo revelar"><h3>Monte seu perfil</h3><p>Coloque foto, nome de exibição e uma bio. É assim que seus amigos vão te encontrar.</p></div>
+        <div class="passo holofote revelar"><h3>Crie sua conta</h3><p>Escolha um @nick que ninguém mais pode ter, informe seu e-mail e crie uma senha.</p></div>
+        <div class="passo holofote revelar"><h3>Confirme o e-mail</h3><p>Enviamos um link para provar que o e-mail é seu. Sem isso, a conta não entra.</p></div>
+        <div class="passo holofote revelar"><h3>Monte seu perfil</h3><p>Coloque foto, nome de exibição e uma bio. É assim que seus amigos vão te encontrar.</p></div>
       </div>
     </section>
 
     <section class="secao" id="seguranca">
       <div class="seguranca revelar">
         <div>
-          <small style="font-family:var(--mono);color:var(--neon);letter-spacing:2px;font-size:13px">// segurança</small>
+          <small class="rotulo">Segurança</small>
           <h2>Sua conta protegida de verdade</h2>
           <p>Nada de login de mentira: as contas ficam num servidor real, com as mesmas técnicas usadas por grandes plataformas.</p>
         </div>

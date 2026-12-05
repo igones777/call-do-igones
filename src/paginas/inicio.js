@@ -12,6 +12,18 @@ const aoRolar = () => topo.classList.toggle("rolou", scrollY > 10);
 addEventListener("scroll", aoRolar, { passive: true });
 aoRolar();
 
+// ilustração inclina acompanhando o mouse (só desktop)
+const vitrine = $("#vitrine"), janela = vitrine?.querySelector(".janela");
+if (janela && matchMedia("(hover: hover) and (min-width: 1021px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  vitrine.addEventListener("pointermove", (e) => {
+    const r = vitrine.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    janela.style.setProperty("--ry", (x * 14 - 4).toFixed(2) + "deg");
+    janela.style.setProperty("--rx", (-y * 10 + 2).toFixed(2) + "deg");
+  });
+  vitrine.addEventListener("pointerleave", () => { janela.style.removeProperty("--ry"); janela.style.removeProperty("--rx"); });
+}
+
 // menu do celular
 const menu = $("#menu"), botao = $("#botaoMenu");
 const abrirMenu = (abrir) => { menu.classList.toggle("aberto", abrir); botao.setAttribute("aria-expanded", String(abrir)); };

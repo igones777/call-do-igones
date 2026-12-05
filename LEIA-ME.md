@@ -1,6 +1,6 @@
 # CALL DO IGONES
 
-Plataforma de comunicação com identidade própria (preto e roxo). Esta versão tem:
+Plataforma de comunicação com identidade própria (preto profundo e azul elétrico). Esta versão tem:
 - **contas:** cadastro com **@nick único**, login com e-mail e senha, **verificação de e-mail obrigatória**, recuperação de senha, sair (deste aparelho ou de todos) e sessão segura;
 - **perfil público:** foto, nome de exibição, bio e identificador próprio (`#000123`).
 
@@ -8,7 +8,7 @@ Amigos, conversas, chamadas de voz e vídeo, compartilhamento de tela e notifica
 
 Backend: **[Supabase](https://supabase.com)** (Auth + Postgres + Storage). Frontend: HTML, CSS e JavaScript com **Vite**.
 
-> **Já tinha configurado a versão anterior?** Só falta rodar o arquivo `supabase/migrations/002_perfil_publico.sql` no SQL Editor (passo 1.3) e colar de novo os modelos de e-mail, que agora estão roxos (passo 2). A 002 **não apaga nada**: só acrescenta colunas e o armazenamento de fotos. Sem ela, o login continua funcionando, e o app avisa que foto e bio ainda não estão disponíveis.
+> **Já tinha configurado a versão anterior?** Só falta rodar o arquivo `supabase/migrations/002_perfil_publico.sql` no SQL Editor (passo 1.3) e colar de novo os modelos de e-mail, que agora estão azuis (passo 2). A 002 **não apaga nada**: só acrescenta colunas e o armazenamento de fotos. Sem ela, o login continua funcionando, e o app avisa que foto e bio ainda não estão disponíveis.
 
 ---
 
@@ -137,7 +137,7 @@ src/services/perfis.js     ← perfil público (nick, #id, nome, bio, foto)
 src/app/modulos.js         ← menu do app; é aqui que os módulos futuros são ligados
 src/ui/ui.js, protecao.js  ← componentes (mensagens, toasts, transições) e proteção
 src/paginas/*.js           ← lógica de cada tela
-src/styles/estilo.css      ← identidade visual (preto + roxo)
+src/styles/estilo.css      ← identidade visual (preto + azul)
 src/funcionalidades/       ← onde entram amigos, mensagens, chamadas, notificações
 docs/ARQUITETURA.md        ← plano técnico das próximas etapas
 supabase/migrations/       ← banco versionado (001, 002...)

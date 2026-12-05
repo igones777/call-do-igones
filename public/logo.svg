@@ -1,15 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#5b21b6"/></linearGradient>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f3e8ff"/></linearGradient>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60A5FA"/><stop offset=".45" stop-color="#2563EB"/><stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <radialGradient id="luz" cx=".25" cy=".15" r=".8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#BAE6FD"/>
+    </linearGradient>
   </defs>
-  <!-- balão de conversa com ondas de voz: mensagens + chamadas -->
-  <path d="M32 4C16.5 4 5 14.6 5 28.2c0 7.4 3.4 13.9 8.9 18.3L11 59l13.2-7.1c2.5.6 5.1.9 7.8.9 15.5 0 27-10.9 27-24.6S47.5 4 32 4Z" fill="url(#g)"/>
-  <path d="M32 4C16.5 4 5 14.6 5 28.2c0 7.4 3.4 13.9 8.9 18.3L11 59l13.2-7.1c2.5.6 5.1.9 7.8.9 15.5 0 27-10.9 27-24.6S47.5 4 32 4Z" fill="none" stroke="#e9d5ff" stroke-opacity=".55" stroke-width="1.5"/>
-  <g fill="url(#b)">
-    <rect x="17" y="24" width="5" height="9" rx="2.5"/>
-    <rect x="25" y="17" width="5" height="23" rx="2.5"/>
-    <rect x="33" y="12" width="5" height="33" rx="2.5"/>
-    <rect x="41" y="20" width="5" height="17" rx="2.5"/>
+  <!-- Símbolo do CALL DO IGONES: um "C" aberto (de Call) com o sinal saindo
+       do centro, ligando quem está dentro a quem está fora: comunicação + conexão -->
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#fundo)"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#luz)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="17.25" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>
+  <g fill="none" stroke="url(#neon)" stroke-linecap="round">
+    <path d="M44.6 20.7A16.5 16.5 0 1 0 44.6 43.3" stroke-width="6"/>
+    <path d="M38.9 26.4A8 8 0 0 1 38.9 37.6" stroke-width="4"/>
   </g>
+  <circle cx="31.5" cy="32" r="4.2" fill="#fff"/>
+  <circle cx="50.5" cy="32" r="3" fill="#7DD3FC"/>
 </svg>

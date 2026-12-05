@@ -37,6 +37,9 @@ const ICONES = {
   id: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h4M14 14h3"/>',
   estrela: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
   seta: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+  desligar: '<path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4 12 12 0 0 0 2.8.7 2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 4.2 2 2 0 0 1 5.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.4 2.1L9.1 9.9"/><path d="M22 2 2 22"/>',
+  brilho: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
 };
 export const icone = (nome, tam = 20) =>
   `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
@@ -153,9 +156,50 @@ export function revelarAoRolar(seletor = ".revelar") {
   els.forEach((el) => obs.observe(el));
 }
 
+// ---------- luz que segue o cursor ----------
+// Atualiza --mx/--my na página (holofote do fundo) e em cada elemento
+// .holofote (brilho da borda dos cards). Só em telas com mouse.
+export function ligarHolofote() {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const raiz = document.documentElement;
+  let pendente = null;
+  addEventListener("pointermove", (e) => {
+    pendente = e;
+    if (pendente.agendado) return;
+    requestAnimationFrame(() => {
+      const ev = pendente;
+      raiz.style.setProperty("--mx", ev.clientX + "px");
+      raiz.style.setProperty("--my", ev.clientY + "px");
+      raiz.classList.add("comCursor");
+      const card = ev.target.closest?.(".holofote");
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--cx", ev.clientX - r.left + "px");
+        card.style.setProperty("--cy", ev.clientY - r.top + "px");
+      }
+    });
+  }, { passive: true });
+}
+
+// ---------- onda de clique nos botões (feedback visual) ----------
+export function ligarCliques() {
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".btn");
+    if (!b || b.disabled || b.classList.contains("carregando")) return;
+    const r = b.getBoundingClientRect(), tam = Math.max(r.width, r.height) * 2;
+    const onda = document.createElement("span");
+    onda.className = "onda";
+    onda.style.cssText = `width:${tam}px;height:${tam}px;left:${e.clientX - r.left - tam / 2}px;top:${e.clientY - r.top - tam / 2}px`;
+    b.appendChild(onda);
+    setTimeout(() => onda.remove(), 650);
+  }, { passive: true });
+}
+
 // ---------- preparação comum de todas as páginas ----------
 export function iniciarPagina() {
   pintarIcones();
   ligarTransicoes();
   avisoSeNaoConfigurado();
+  ligarHolofote();
+  ligarCliques();
 }
