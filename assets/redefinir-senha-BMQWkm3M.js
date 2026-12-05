@@ -1,4 +1,4 @@
-import{b as m,$ as a,q as h,B as p,w as u,i as r,l as v,g as f,j as b,a as t,c as g,C as w,d as y,f as k,e as S}from"./ui-BL0WZC0M.js";const c=new URLSearchParams(location.hash.slice(1));m();const i=a("#cartao");function n(e){history.replaceState(null,"",location.pathname),i.innerHTML=`
+import{b as m,$ as a,q as h,B as p,w as u,i as r,l as v,g as f,j as b,a as t,c as g,C as w,d as y,f as k,e as S}from"./ui-aqQpvyr8.js";const c=new URLSearchParams(location.hash.slice(1));m();const i=a("#cartao");function n(e){history.replaceState(null,"",location.pathname),i.innerHTML=`
     <div class="estado">
       <div class="icGrande erro">${r("x",36)}</div>
       <h1>Link inválido</h1>
