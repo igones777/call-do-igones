@@ -39,6 +39,12 @@ export async function meuPerfil(usuarioId) {
   return { ...data, completo: true };
 }
 
+/** Status escolhido (online/ocupado/invisivel). Sem a migração 003, "online". */
+export async function meuStatus(usuarioId) {
+  const { data, error } = await supabase.from("perfis").select("status_preferido").eq("id", usuarioId).single();
+  return (!error && data?.status_preferido) || "online";
+}
+
 /** Busca o perfil público de alguém pelo @nick (usado depois por "adicionar amigo"). */
 export async function perfilPorNick(nick) {
   const { data, error } = await supabase.from("perfis").select(CAMPOS_COMPLETOS).ilike("nick", nick.replace(/[%_\\]/g, "\\$&")).maybeSingle();

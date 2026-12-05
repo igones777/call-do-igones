@@ -56,7 +56,13 @@ try {
   else if (cols.corpo?.code === "42703") ruim("Migração 002 NÃO aplicada: rode supabase/migrations/002_perfil_publico.sql.");
   else ruim(`Não consegui conferir a tabela perfis (HTTP ${cols.status}: ${cols.corpo?.message || ""}).`);
 
-  // 5. Storage (bucket de fotos)
+  // 5. migração 003 (amigos, conversas, notificações, chamadas)
+  const social = await pedir("/rest/v1/rpc/meus_contatos", { method: "POST", body: "{}" });
+  if (social.corpo?.code === "PGRST202" || social.status === 404) ruim("Migração 003 NÃO aplicada: rode supabase/migrations/003_social.sql.");
+  else if (social.status === 401 || social.status === 403 || social.corpo?.code === "42501") ok("Migração 003 aplicada (funções sociais existem e estão fechadas para visitantes).");
+  else aviso(`Migração 003: resposta inesperada (HTTP ${social.status}: ${social.corpo?.message || ""}).`);
+
+  // 6. Storage (bucket de fotos)
   const bucket = await pedir("/storage/v1/object/public/avatares/__teste_inexistente__.webp");
   const msg = JSON.stringify(bucket.corpo || "");
   if (/bucket not found/i.test(msg)) ruim("Bucket 'avatares' não existe: ele é criado pela migração 002.");
