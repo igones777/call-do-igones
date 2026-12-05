@@ -1,4 +1,4 @@
-import{b as u,$ as i,q as s,u as p,w as v,i as c,e as m,f as h,R as f,a as t,c as b,r as g}from"./ui-aqQpvyr8.js";u();const d=i("#cartao");function l(a){history.replaceState(null,"",location.pathname),d.innerHTML=`
+import{b as u,$ as i,q as s,u as p,w as v,i as c,e as m,f as h,R as f,a as t,c as b,r as g}from"./ui-DQ4apYbr.js";u();const d=i("#cartao");function l(a){history.replaceState(null,"",location.pathname),d.innerHTML=`
     <div class="estado">
       <div class="icGrande ok">${c("check",38)}</div>
       <h1>E-mail confirmado!</h1>
