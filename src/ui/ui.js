@@ -52,6 +52,8 @@ const ICONES = {
   voltar: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
   fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  addPessoa: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  ajustes: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   telaParar: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M9 7l6 6M15 7l-6 6"/>',
 };
 export const icone = (nome, tam = 20) =>

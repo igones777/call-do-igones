@@ -1,45 +1,61 @@
 // =====================================================================
-//  CHAMADAS (interface) — tocar/atender/recusar, chamada em andamento com
-//  microfone, câmera, compartilhar tela, volume, tela cheia e minimizar.
-//  A parte de rede (WebRTC + sinalização) está em services/chamadas.js.
+//  CHAMADAS (interface) — chamada em grupo (até 4 pessoas): tocar,
+//  atender, recusar, chamar mais gente, microfone, câmera, tela
+//  compartilhada COM ÁUDIO, volumes separados (vozes × transmissão),
+//  tela cheia e minimizar. A parte de rede está em services/chamadas.js.
 // =====================================================================
 import { $, icone, escapar, toast } from "../../ui/ui.js";
 import { avatarHtml, nomeDe } from "../../ui/avatar.js";
 import { tocar, tocarChamando } from "../../ui/sons.js";
 import { abrirConversa } from "../../services/conversas.js";
-import { iniciarChamada, atualizarChamada, aoMudarChamadas, SessaoChamada, podeCompartilharTela } from "../../services/chamadas.js";
+import {
+  iniciarChamada, entrarNaChamada, recusarChamada, sairDaChamada, convidarParaChamada, participantesDaChamada,
+  buscarChamada, aoMudarChamadas, SessaoChamada, podeCompartilharTela, QUALIDADES, MAX_PESSOAS,
+} from "../../services/chamadas.js";
 
 let app, camada;
 let sessao = null;        // chamada em andamento
-let info = null;          // { id, tipo, outro, souQuemLigou, status, inicio }
-let recebendo = null;     // chamada tocando para mim { chamada, outro, pararSom }
-let pararSom = () => {}, timerRelogio = null, timerNinguem = null;
-let remoto = { mic: true, cam: false, tela: false };
-let midiaRemota = null;
+let info = null;          // { id, tipo, souQuemLigou, status, inicio, jaTeveAlguem }
+let recebendo = null;     // convite tocando para mim { chamada, pararSom }
+let pararSom = () => {}, timerRelogio = null, timerSozinho = null, timerParticipantes = null;
+let pessoas = new Map();  // perfilId → { perfil, status (banco), midia, estado, conexao }
+let presentes = [];       // quem está conectado no canal agora
+const FIM = ["recusada", "cancelada", "perdida", "encerrada"];
 
-const perfilDe = (id) => app.contatos.find((c) => c.perfil_id === id) || app.conversas.find((c) => c.perfil_id === id) || { nick: "alguém" };
+const pref = {
+  get audioTela() { return localStorage.getItem("cdi.telaAudio") !== "0"; },
+  set audioTela(v) { localStorage.setItem("cdi.telaAudio", v ? "1" : "0"); },
+  get qualidade() { return localStorage.getItem("cdi.telaQualidade") || "auto"; },
+  set qualidade(v) { localStorage.setItem("cdi.telaQualidade", v); },
+  get volVozes() { return Number(localStorage.getItem("cdi.volVozes") ?? 100); },
+  set volVozes(v) { localStorage.setItem("cdi.volVozes", v); },
+  get volTela() { return Number(localStorage.getItem("cdi.volTela") ?? 100); },
+  set volTela(v) { localStorage.setItem("cdi.volTela", v); },
+};
+
+const perfilDe = (id) => pessoas.get(id)?.perfil || app.contatos.find((c) => c.perfil_id === id) || app.conversas.find((c) => c.perfil_id === id) || { nick: "alguém" };
+const pessoa = (id) => { if (!pessoas.has(id)) pessoas.set(id, { perfil: perfilDe(id), status: "na_chamada", midia: null, estado: { mic: true, cam: false, tela: false, telaAudio: false }, conexao: "new" }); return pessoas.get(id); };
+const ativos = () => [...pessoas.entries()].filter(([id, p]) => id !== app.usuario.id && ["na_chamada", "chamando"].includes(p.status));
 
 // ---------- ligar ----------
 async function ligarNaConversa(conversaId, tipo) {
   if (sessao || recebendo) return toast("Você já está em uma chamada.", "erro");
   const conv = app.conversas.find((c) => c.conversa_id === conversaId);
-  const outro = conv ? { ...conv, id: conv.perfil_id } : null;
-  if (!outro) return toast("Conversa não encontrada.", "erro");
-  if (app.statusDe(outro.id) === "offline") toast(nomeDe(outro) + " parece offline. Vamos tentar mesmo assim.", "info");
-  info = { id: null, tipo, outro, souQuemLigou: true, status: "preparando" };
+  if (!conv) return toast("Conversa não encontrada.", "erro");
+  if (app.statusDe(conv.perfil_id) === "offline") toast(nomeDe(conv) + " parece offline. Vamos tentar mesmo assim.", "info");
+  info = { id: null, tipo, souQuemLigou: true, status: "preparando" };
+  pessoas = new Map([[conv.perfil_id, { perfil: conv, status: "chamando", midia: null, estado: { mic: true, cam: false, tela: false }, conexao: "new" }]]);
   desenharPainel();
   try {
     info.id = await iniciarChamada(conversaId, tipo);
-    sessao = criarSessao(info.id, true, tipo);
+    sessao = criarSessao(info.id, tipo);
     await sessao.preparar();
     info.status = "chamando";
-    desenharPainel();
     pararSom = tocarChamando(false);
-    timerNinguem = setTimeout(() => {
-      if (info?.status === "chamando") { atualizarChamada(info.id, "perdida").catch(() => {}); sessao?.encerrarLocal(nomeDe(outro) + " não atendeu."); }
-    }, 45000);
+    carregarParticipantes();
+    pintarTudo();
   } catch (e) {
-    if (info?.id) atualizarChamada(info.id, "cancelada").catch(() => {});
+    if (info?.id) sairDaChamada(info.id).catch(() => {});
     sessao?.encerrarLocal(null); limparTudo();
     toast(e.message, "erro", 6000);
   }
@@ -52,19 +68,23 @@ async function ligarPara(perfilId, tipo) {
   } catch (e) { toast(e.message, "erro", 5000); }
 }
 
-// ---------- atender ----------
-function mostrarRecebendo(chamada) {
-  const outro = { ...perfilDe(chamada.de), id: chamada.de };
-  recebendo = { chamada, outro, pararSom: app.ocupado() ? () => {} : tocarChamando(true) };
+// ---------- convite tocando ----------
+async function mostrarRecebendo(chamada, convidadoPor) {
+  let lista = [];
+  try { lista = await participantesDaChamada(chamada.id); } catch {}
+  if (recebendo || sessao) return;
+  const quem = lista.find((p) => p.perfil_id === convidadoPor) || { ...perfilDe(convidadoPor) };
+  const outros = lista.filter((p) => p.status === "na_chamada" && p.perfil_id !== convidadoPor && p.perfil_id !== app.usuario.id);
+  recebendo = { chamada, pararSom: app.ocupado() ? () => {} : tocarChamando(true) };
   const div = document.createElement("div");
   div.className = "chamadaEntrando";
   div.id = "chamadaEntrando";
   div.setAttribute("role", "alertdialog");
   div.setAttribute("aria-label", "Chamada recebida");
   div.innerHTML = `<div class="cartaoEntrando">
-      <div class="anelChamada">${avatarHtml(outro, { tam: 88 })}</div>
-      <h2>${escapar(nomeDe(outro))}</h2>
-      <p>${chamada.tipo === "video" ? "Chamada de vídeo" : "Chamada de voz"} recebida…</p>
+      <div class="anelChamada">${avatarHtml(quem, { tam: 88 })}</div>
+      <h2>${escapar(nomeDe(quem))}</h2>
+      <p>${chamada.tipo === "video" ? "Chamada de vídeo" : "Chamada de voz"}${outros.length ? " em grupo, com " + escapar(outros.map(nomeDe).join(", ")) : " recebida"}…</p>
       <div class="botoesEntrando">
         <button class="redondo recusar" data-r="recusar" title="Recusar" aria-label="Recusar">${icone("desligar", 26)}</button>
         ${chamada.tipo === "video" ? `<button class="redondo atender" data-r="video" title="Atender com vídeo" aria-label="Atender com vídeo">${icone("video", 26)}</button>` : ""}
@@ -77,10 +97,9 @@ function mostrarRecebendo(chamada) {
     if (!b || !recebendo) return;
     const r = b.dataset.r, ch = recebendo.chamada;
     fecharRecebendo();
-    if (r === "recusar") return atualizarChamada(ch.id, "recusada").catch(() => {});
-    await atender(ch, outro, r === "video" ? "video" : "voz");
+    if (r === "recusar") return recusarChamada(ch.id).catch(() => {});
+    await atender(ch, r === "video" ? "video" : "voz");
   });
-  // se ninguém atender em 45 s, para de tocar
   setTimeout(() => { if (recebendo?.chamada.id === chamada.id) fecharRecebendo(); }, 45000);
 }
 function fecharRecebendo() {
@@ -88,36 +107,69 @@ function fecharRecebendo() {
   recebendo = null;
   document.getElementById("chamadaEntrando")?.remove();
 }
-async function atender(chamada, outro, tipo) {
-  info = { id: chamada.id, tipo, outro, souQuemLigou: false, status: "conectando" };
+async function atender(chamada, tipo) {
+  info = { id: chamada.id, tipo, souQuemLigou: false, status: "conectando" };
+  pessoas = new Map();
   desenharPainel();
   try {
-    sessao = criarSessao(chamada.id, false, tipo);
-    await atualizarChamada(chamada.id, "aceita");
+    await entrarNaChamada(chamada.id);
+    sessao = criarSessao(chamada.id, tipo);
     await sessao.preparar();
-    sessao.avisarPronto();
+    carregarParticipantes();
   } catch (e) {
-    atualizarChamada(chamada.id, "encerrada").catch(() => {});
+    sairDaChamada(chamada.id).catch(() => {});
     sessao?.encerrarLocal(null); limparTudo();
     toast(e.message, "erro", 6000);
   }
 }
 
+// ---------- quem está na chamada (banco) ----------
+function carregarParticipantes() {
+  clearTimeout(timerParticipantes);
+  timerParticipantes = setTimeout(async () => {
+    if (!info?.id) return;
+    try {
+      const lista = await participantesDaChamada(info.id);
+      for (const p of lista) {
+        if (p.perfil_id === app.usuario.id) continue;
+        const x = pessoa(p.perfil_id);
+        x.perfil = p;
+        // quem está conectado na malha conta como "na chamada" mesmo antes do banco atualizar
+        x.status = presentes.includes(p.perfil_id) ? "na_chamada" : p.status;
+      }
+      pintarTudo();
+    } catch {}
+  }, 150);
+}
+
 // ---------- sessão (eventos da rede) ----------
-function criarSessao(id, souQuemLigou, tipo) {
-  remoto = { mic: true, cam: false, tela: false };
-  midiaRemota = null;
+function criarSessao(id, tipo) {
   return new SessaoChamada({
-    id, souQuemLigou, tipo,
+    id, tipo, meuId: app.usuario.id,
     eventos: {
-      midiaLocal: (local) => { pintarLocal(local); pintarControles(); },
-      midiaRemota: (m) => { midiaRemota = m; pintarRemoto(); },
-      estadoRemoto: (e) => { remoto = e; pintarRemoto(); },
-      conexao: (estado) => {
-        if (!info) return;
-        if (estado === "connected" && info.status !== "conectada") { info.status = "conectada"; info.inicio ||= Date.now(); pararSom(); tocar("entrou"); iniciarRelogio(); }
-        else if (estado === "disconnected") info.status = "reconectando";
-        pintarStatus();
+      midiaLocal: () => { pintarPessoas(); pintarTelas(); pintarControles(); },
+      entrou: (pid) => { const p = pessoa(pid); p.status = "na_chamada"; p.midia = null; p.conexao = "connecting"; pintarTudo(); },
+      saiu: (pid) => {
+        const p = pessoas.get(pid);
+        if (p && p.status === "na_chamada") { p.status = "saiu"; toast(nomeDe(p.perfil) + " saiu da chamada.", "info"); tocar("saiu"); }
+        removerAudios(pid); pintarTudo(); carregarParticipantes();
+      },
+      midiaRemota: (pid, midia) => { pessoa(pid).midia = midia; ligarAudios(pid); pintarTudo(); },
+      estadoRemoto: (pid, estado) => { pessoa(pid).estado = estado; pintarTudo(); },
+      presentes: (lista) => { presentes = lista; vigiarSozinho(); carregarParticipantes(); },
+      conexao: (pid, estado) => {
+        const p = pessoa(pid); p.conexao = estado;
+        if (estado === "connected" && info) {
+          if (info.status !== "conectada") { info.status = "conectada"; info.inicio ||= Date.now(); pararSom(); iniciarRelogio(); }
+          if (!p.avisado) { p.avisado = true; tocar("entrou"); }
+        }
+        pintarTudo();
+      },
+      transmissao: (m) => {
+        const el = document.getElementById("infoTransmissao");
+        if (!el) return;
+        el.hidden = !m;
+        if (m) el.textContent = `Transmitindo ${m.largura}×${m.altura} · ${m.fps} FPS${sessao?.local.telaAudio ? (sessao.estado.telaAudio ? " · com áudio" : " · áudio pausado") : " · sem áudio"}`;
       },
       erro: (msg) => toast(msg, "erro", 7000),
       fim: (motivo) => { if (motivo) toast(motivo, "info", 5000); tocar("saiu"); limparTudo(); },
@@ -125,88 +177,236 @@ function criarSessao(id, souQuemLigou, tipo) {
   });
 }
 
-// ---------- painel da chamada ----------
-function desenharPainel() {
-  let p = document.getElementById("painelChamada");
-  if (!p) {
-    p = document.createElement("div");
-    p.id = "painelChamada"; p.className = "painelChamada";
-    p.innerHTML = `
-      <div class="topoChamada">
-        <span class="quemChamada"></span>
-        <span class="espaco"></span>
-        <button class="icBtn" data-c="mini" title="Minimizar" aria-label="Minimizar chamada">${icone("telaCheia", 18)}</button>
-      </div>
-      <div class="palcoVideos">
-        <div class="tile tileTela" id="tileTela" hidden><video id="videoTela" autoplay playsinline muted></video><span class="rotuloTile"></span><button class="icBtn tileCheia" data-c="cheia" data-alvo="tileTela" title="Tela cheia" aria-label="Tela cheia">${icone("telaCheia", 18)}</button></div>
-        <div class="tile tileRemoto" id="tileRemoto"><video id="videoRemoto" autoplay playsinline muted hidden></video><div class="semVideo" id="semVideoRemoto"></div><span class="rotuloTile" id="rotuloRemoto"></span><button class="icBtn tileCheia" data-c="cheia" data-alvo="tileRemoto" title="Tela cheia" aria-label="Tela cheia">${icone("telaCheia", 18)}</button></div>
-        <div class="tile tileLocal" id="tileLocal"><video id="videoLocal" autoplay playsinline muted hidden></video><div class="semVideo" id="semVideoLocal"></div><span class="rotuloTile">Você</span></div>
-      </div>
-      <audio id="audioRemoto" autoplay></audio>
-      <div class="controlesChamada">
-        <button class="controle" data-c="mic" aria-label="Microfone"></button>
-        <button class="controle" data-c="cam" aria-label="Câmera"></button>
-        <button class="controle" data-c="tela" aria-label="Compartilhar tela"></button>
-        <label class="controleVolume" title="Volume da outra pessoa">${icone("volume", 18)}<input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume da outra pessoa"></label>
-        <button class="controle desligarCh" data-c="desligar" title="Desligar" aria-label="Desligar">${icone("desligar", 22)}</button>
-      </div>`;
-    camada.appendChild(p);
-    p.addEventListener("click", aoClicarPainel);
-    p.querySelector("#volume").addEventListener("input", (e) => { $("#audioRemoto").volume = e.target.value / 100; });
-  }
-  p.querySelector(".quemChamada").innerHTML = avatarHtml(info.outro, { tam: 28 }) + `<span><b>${escapar(nomeDe(info.outro))}</b><small id="statusChamada"></small></span>`;
-  $("#semVideoRemoto").innerHTML = avatarHtml(info.outro, { tam: 96 });
-  $("#rotuloRemoto").textContent = nomeDe(info.outro);
-  $("#semVideoLocal").innerHTML = avatarHtml(app.perfil, { tam: 56 });
-  pintarStatus(); pintarControles();
+/** Ficou sozinho (ninguém atendeu ou todo mundo saiu) por 45 s: sai. */
+function vigiarSozinho() {
+  const outros = presentes.filter((id) => id !== app.usuario.id);
+  if (outros.length) { info.jaTeveAlguem = true; clearTimeout(timerSozinho); timerSozinho = null; pararSom(); return; }
+  if (timerSozinho || !sessao) return;
+  timerSozinho = setTimeout(() => {
+    if (!sessao || presentes.some((id) => id !== app.usuario.id)) return;
+    const motivo = info?.jaTeveAlguem ? "Todo mundo saiu da chamada." : "Ninguém atendeu.";
+    sessao.desligar().then(() => toast(motivo, "info", 5000));
+  }, 45000);
 }
+
+// ---------- áudio: vozes e transmissões em elementos separados ----------
+function ligarAudios(pid) {
+  const caixa = document.getElementById("audiosChamada");
+  const midia = pessoas.get(pid)?.midia;
+  if (!caixa || !midia) return;
+  removerAudios(pid);
+  for (const [tipo, faixa, vol] of [["voz", midia.audio, pref.volVozes], ["som", midia.telaAudio, pref.volTela]]) {
+    const a = document.createElement("audio");
+    a.autoplay = true; a.dataset[tipo] = pid; a.volume = vol / 100;
+    a.srcObject = new MediaStream([faixa]);
+    caixa.appendChild(a);
+    a.play().catch(() => {});
+  }
+}
+function removerAudios(pid) {
+  document.querySelectorAll(`#audiosChamada [data-voz="${pid}"], #audiosChamada [data-som="${pid}"]`).forEach((a) => { a.srcObject = null; a.remove(); });
+}
+function aplicarVolumes() {
+  document.querySelectorAll("#audiosChamada [data-voz]").forEach((a) => { a.volume = pref.volVozes / 100; });
+  document.querySelectorAll("#audiosChamada [data-som]").forEach((a) => { a.volume = pref.volTela / 100; });
+}
+
+// ---------- painel ----------
+function desenharPainel() {
+  if (document.getElementById("painelChamada")) return pintarTudo();
+  const p = document.createElement("div");
+  p.id = "painelChamada"; p.className = "painelChamada";
+  p.innerHTML = `
+    <div class="topoChamada">
+      <span class="quemChamada"><span class="pilhaAvatares" id="pilhaChamada"></span><span><b id="tituloChamada"></b><small id="statusChamada"></small></span></span>
+      <span class="infoTransmissao" id="infoTransmissao" hidden></span>
+      <span class="espaco"></span>
+      <button class="icBtn" data-c="mini" title="Minimizar" aria-label="Minimizar chamada">${icone("telaCheia", 18)}</button>
+    </div>
+    <div class="palcoVideos" id="palcoChamada">
+      <div class="areaTelas" id="areaTelas"></div>
+      <div class="gradePessoas" id="gradePessoas"></div>
+    </div>
+    <div id="audiosChamada" hidden></div>
+    <div class="controlesChamada">
+      <button class="controle" data-c="mic" aria-label="Microfone"></button>
+      <button class="controle" data-c="cam" aria-label="Câmera"></button>
+      <span class="grupoControle">
+        <button class="controle" data-c="tela" aria-label="Compartilhar tela"></button>
+        <button class="controle" data-c="somTela" aria-label="Áudio da transmissão" hidden></button>
+      </span>
+      <button class="controle" data-c="adicionar" title="Chamar mais alguém" aria-label="Chamar mais alguém">${icone("addPessoa", 22)}</button>
+      <button class="controle" data-c="volumes" title="Volumes" aria-label="Volumes">${icone("ajustes", 22)}</button>
+      <button class="controle desligarCh" data-c="desligar" title="Sair da chamada" aria-label="Sair da chamada">${icone("desligar", 22)}</button>
+    </div>
+    <div class="popChamada" id="popTela" hidden>
+      <b>Compartilhar tela</b>
+      <label class="linhaOpcao"><input type="checkbox" id="optAudioTela"> <span>Compartilhar áudio<small>Som do jogo, vídeo ou aba vai junto, separado do seu microfone.</small></span></label>
+      <span class="rotuloPop">Qualidade</span>
+      <div class="segmentos" role="radiogroup" aria-label="Qualidade">
+        ${Object.entries(QUALIDADES).map(([k, q]) => `<label><input type="radio" name="qualidadeTela" value="${k}"><span>${k === "auto" ? "Automática" : q.nome}</span></label>`).join("")}
+      </div>
+      <small class="dicaPop">Automática começa em 1080p 60 e baixa sozinha se a internet não aguentar. Para som de jogo no Windows, escolha <b>Tela inteira</b> ou a <b>janela</b> do jogo; para vídeo, uma <b>aba</b>.</small>
+      <button class="btn primario" data-c="comecarTela">Escolher o que compartilhar</button>
+    </div>
+    <div class="popChamada" id="popVolumes" hidden>
+      <b>Volumes</b>
+      <label class="linhaVolume">${icone("mic", 16)}<span>Vozes</span><input type="range" min="0" max="100" id="volVozes" aria-label="Volume das vozes"><output id="volVozesTxt"></output></label>
+      <label class="linhaVolume">${icone("tela", 16)}<span>Transmissão</span><input type="range" min="0" max="100" id="volTela" aria-label="Volume da transmissão"><output id="volTelaTxt"></output></label>
+      <small class="dicaPop">Cada um é independente: dá para abaixar o jogo sem perder as vozes.</small>
+    </div>
+    <div class="popChamada" id="popAdicionar" hidden>
+      <b>Chamar para a chamada</b>
+      <div id="listaAdicionar" class="listaAdicionar"></div>
+    </div>`;
+  camada.appendChild(p);
+  p.addEventListener("click", aoClicarPainel);
+  p.querySelector("#optAudioTela").checked = pref.audioTela;
+  p.querySelector("#optAudioTela").addEventListener("change", (e) => { pref.audioTela = e.target.checked; });
+  const q = p.querySelector(`input[name="qualidadeTela"][value="${pref.qualidade}"]`) || p.querySelector('input[name="qualidadeTela"]');
+  q.checked = true;
+  p.querySelectorAll('input[name="qualidadeTela"]').forEach((r) => r.addEventListener("change", () => { pref.qualidade = r.value; }));
+  for (const [id, chave] of [["volVozes", "volVozes"], ["volTela", "volTela"]]) {
+    const r = p.querySelector("#" + id), txt = p.querySelector("#" + id + "Txt");
+    r.value = pref[chave]; txt.textContent = r.value + "%";
+    r.addEventListener("input", () => { pref[chave] = r.value; txt.textContent = r.value + "%"; aplicarVolumes(); });
+  }
+  pintarTudo();
+}
+
+function pintarTudo() { pintarTopo(); pintarPessoas(); pintarTelas(); pintarControles(); pintarStatus(); }
+
+function pintarTopo() {
+  if (!document.getElementById("painelChamada")) return;
+  const lista = ativos().map(([, p]) => p.perfil);
+  $("#pilhaChamada").innerHTML = lista.slice(0, 3).map((p) => avatarHtml(p, { tam: 28 })).join("");
+  $("#tituloChamada").textContent = lista.length ? lista.map(nomeDe).join(", ") : "Chamada";
+}
+
 function pintarStatus() {
   const s = document.getElementById("statusChamada");
   if (!s || !info) return;
-  const textos = { preparando: "Preparando…", chamando: "Chamando…", conectando: "Conectando…", reconectando: "Reconectando…" };
+  const textos = { preparando: "Preparando…", chamando: "Chamando…", conectando: "Conectando…" };
+  const n = presentes.length || 1;
   if (textos[info.status]) s.textContent = textos[info.status];
-  else if (info.inicio) { const t = Math.floor((Date.now() - info.inicio) / 1000); s.textContent = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
+  else if (info.inicio) { const t = Math.floor((Date.now() - info.inicio) / 1000); s.textContent = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0") + ` · ${n} ${n === 1 ? "pessoa" : "pessoas"}`; }
   document.getElementById("painelChamada")?.classList.toggle("tocando", info.status === "chamando");
 }
 function iniciarRelogio() { clearInterval(timerRelogio); timerRelogio = setInterval(pintarStatus, 1000); }
 
+function tileHtml(id, perfil) {
+  return `<div class="tile tilePessoa" data-pessoa="${id}">
+    <video autoplay playsinline muted hidden></video>
+    <div class="semVideo">${avatarHtml(perfil, { tam: 84 })}</div>
+    <span class="rotuloTile"><span class="nomeTile"></span><span class="micTile" hidden>${icone("micOff", 14)}</span></span>
+    <span class="estadoTile"></span>
+  </div>`;
+}
+
+/** Um quadro por pessoa: câmera (ou foto), nome, microfone, conexão. */
+function pintarPessoas() {
+  const grade = document.getElementById("gradePessoas");
+  if (!grade || !info) return;
+  const eu = app.usuario.id;
+  const lista = [[eu, { perfil: app.perfil, status: "na_chamada" }], ...ativos()];
+  const ids = new Set(lista.map(([id]) => id));
+  grade.querySelectorAll("[data-pessoa]").forEach((t) => { if (!ids.has(t.dataset.pessoa)) t.remove(); });
+  for (const [id, p] of lista) {
+    let t = grade.querySelector(`[data-pessoa="${id}"]`);
+    if (!t) { grade.insertAdjacentHTML("beforeend", tileHtml(id, p.perfil)); t = grade.lastElementChild; }
+    const v = t.querySelector("video");
+    let faixa = null, mic = true, estadoTxt = "";
+    if (id === eu) {
+      faixa = sessao?.local.cam || null;
+      mic = sessao ? sessao.estado.mic : true;
+      v.classList.add("espelho");
+      t.querySelector(".nomeTile").textContent = "Você";
+    } else {
+      faixa = p.estado?.cam ? p.midia?.cam : null;
+      mic = p.estado?.mic !== false;
+      t.querySelector(".nomeTile").textContent = nomeDe(p.perfil);
+      if (p.status === "chamando") estadoTxt = "Chamando…";
+      else if (!p.midia || ["new", "connecting"].includes(p.conexao)) estadoTxt = "Conectando…";
+      else if (p.conexao === "disconnected") estadoTxt = "Reconectando…";
+      else if (p.conexao === "failed") estadoTxt = "Sem conexão";
+    }
+    if (faixa) { if (v.srcObject?.getTracks()[0] !== faixa) { v.srcObject = new MediaStream([faixa]); v.play().catch(() => {}); } }
+    else if (v.srcObject) v.srcObject = null;
+    v.hidden = !faixa;
+    t.querySelector(".semVideo").hidden = Boolean(faixa);
+    t.querySelector(".micTile").hidden = mic;
+    t.querySelector(".estadoTile").textContent = estadoTxt;
+    t.classList.toggle("tocandoTile", p.status === "chamando");
+  }
+  grade.dataset.qtd = String(lista.length);
+}
+
+/** Telas compartilhadas (minha e dos outros) ficam em destaque. */
+function pintarTelas() {
+  const area = document.getElementById("areaTelas");
+  if (!area || !info) return;
+  const telas = [];
+  if (sessao?.local.telaVideo) telas.push({ id: "eu", faixa: sessao.local.telaVideo, rotulo: "Sua tela (é isso que os outros veem)" });
+  for (const [id, p] of ativos()) if (p.estado?.tela && p.midia?.telaVideo) telas.push({ id, faixa: p.midia.telaVideo, rotulo: "Tela de " + nomeDe(p.perfil) + (p.estado.telaAudio ? " · com áudio" : "") });
+  const ids = new Set(telas.map((x) => x.id));
+  area.querySelectorAll("[data-tela]").forEach((t) => { if (!ids.has(t.dataset.tela)) t.remove(); });
+  for (const x of telas) {
+    let t = area.querySelector(`[data-tela="${x.id}"]`);
+    if (!t) {
+      area.insertAdjacentHTML("beforeend", `<div class="tile tileTela" data-tela="${x.id}" id="tela-${x.id}"><video autoplay playsinline muted></video><span class="rotuloTile"></span><button class="icBtn tileCheia" data-c="cheia" data-alvo="tela-${x.id}" title="Tela cheia" aria-label="Tela cheia">${icone("telaCheia", 18)}</button></div>`);
+      t = area.lastElementChild;
+    }
+    const v = t.querySelector("video");
+    if (v.srcObject?.getTracks()[0] !== x.faixa) { v.srcObject = new MediaStream([x.faixa]); v.play().catch(() => {}); }
+    t.querySelector(".rotuloTile").textContent = x.rotulo;
+  }
+  area.dataset.qtd = String(telas.length);
+  document.getElementById("painelChamada")?.classList.toggle("comTela", telas.length > 0);
+}
+
 function pintarControles() {
   const p = document.getElementById("painelChamada");
   if (!p || !info) return;
-  const e = sessao?.estado || { mic: true, cam: info.tipo === "video", tela: false };
-  const def = (c, ativo, icOn, icOff, tOn, tOff) => { const b = p.querySelector(`[data-c="${c}"]`); b.innerHTML = icone(ativo ? icOn : icOff, 22); b.title = ativo ? tOn : tOff; b.classList.toggle("desligado", !ativo && c !== "tela"); b.classList.toggle("ligado", ativo && c === "tela"); b.setAttribute("aria-pressed", String(ativo)); };
-  def("mic", e.mic, "mic", "micOff", "Desativar microfone", "Ativar microfone");
-  def("cam", e.cam, "video", "videoOff", "Desligar câmera (vira chamada de voz)", "Ligar câmera (vira chamada de vídeo)");
-  def("tela", e.tela, "telaParar", "tela", "Parar de compartilhar", "Compartilhar tela, janela ou aba");
+  const e = sessao?.estado || { mic: true, cam: info.tipo === "video", tela: false, telaAudio: false };
+  const def = (c, ativo, icOn, icOff, tOn, tOff, realce) => {
+    const b = p.querySelector(`[data-c="${c}"]`);
+    b.innerHTML = icone(ativo ? icOn : icOff, 22); b.title = ativo ? tOn : tOff;
+    b.classList.toggle("desligado", !ativo && !realce); b.classList.toggle("ligado", ativo && Boolean(realce));
+    b.setAttribute("aria-pressed", String(ativo));
+  };
+  def("mic", e.mic, "mic", "micOff", "Silenciar microfone (a transmissão continua)", "Ativar microfone");
+  def("cam", e.cam, "video", "videoOff", "Desligar câmera", "Ligar câmera");
+  def("tela", e.tela, "telaParar", "tela", "Parar de compartilhar", "Compartilhar tela, janela ou aba", true);
+  def("somTela", e.telaAudio, "volume", "mudo", "Pausar o áudio da transmissão", "Voltar o áudio da transmissão");
   p.querySelector('[data-c="tela"]').hidden = !podeCompartilharTela();
+  p.querySelector('[data-c="somTela"]').hidden = !sessao?.local.telaAudio;
+  p.querySelector('[data-c="adicionar"]').disabled = !sessao;
 }
-function pintarLocal(local) {
-  const v = $("#videoLocal");
-  if (!v) return;
-  const faixa = local.tela || local.cam;   // mostra o que estou enviando
-  v.hidden = !faixa; $("#semVideoLocal").hidden = Boolean(faixa);
-  v.srcObject = faixa ? new MediaStream([faixa]) : null;
-  v.classList.toggle("espelho", Boolean(!local.tela && local.cam));
+
+function abrirPop(id) {
+  document.querySelectorAll("#painelChamada .popChamada").forEach((x) => { x.hidden = x.id !== id || !x.hidden; });
+  if (id === "popAdicionar" && !document.getElementById(id).hidden) pintarAdicionar();
 }
-function pintarRemoto() {
-  if (!midiaRemota || !document.getElementById("painelChamada")) return;
-  const a = $("#audioRemoto");
-  if (!a.srcObject) { a.srcObject = new MediaStream([midiaRemota.audio]); a.play().catch(() => {}); }
-  const vr = $("#videoRemoto");
-  if (!vr.srcObject) vr.srcObject = new MediaStream([midiaRemota.cam]);
-  vr.hidden = !remoto.cam; $("#semVideoRemoto").hidden = remoto.cam;
-  $("#tileRemoto").classList.toggle("mudo", !remoto.mic);
-  const vt = $("#videoTela");
-  if (!vt.srcObject) vt.srcObject = new MediaStream([midiaRemota.tela]);
-  $("#tileTela").hidden = !remoto.tela;
-  $("#tileTela .rotuloTile").textContent = "Tela de " + nomeDe(info.outro);
-  document.getElementById("painelChamada").classList.toggle("comTela", remoto.tela);
-  for (const v of [vr, vt]) v.play?.().catch(() => {});
+function fecharPops() { document.querySelectorAll("#painelChamada .popChamada").forEach((x) => { x.hidden = true; }); }
+
+function pintarAdicionar() {
+  const caixa = document.getElementById("listaAdicionar");
+  const naChamada = new Set(ativos().map(([id]) => id));
+  const cheia = naChamada.size + 1 >= MAX_PESSOAS;
+  const amigos = app.contatos.filter((c) => c.situacao === "amigo" && !naChamada.has(c.perfil_id))
+    .sort((a, b) => (app.statusDe(a.perfil_id) === "offline") - (app.statusDe(b.perfil_id) === "offline"));
+  if (cheia) { caixa.innerHTML = `<p class="vazioPop">A chamada já tem ${MAX_PESSOAS} pessoas (o máximo).</p>`; return; }
+  if (!amigos.length) { caixa.innerHTML = `<p class="vazioPop">Todos os seus amigos já estão aqui.</p>`; return; }
+  caixa.innerHTML = amigos.map((c) => `<div class="linhaAdicionar">
+      ${avatarHtml(c, { tam: 32, status: app.statusDe(c.perfil_id) })}
+      <span><b>${escapar(nomeDe(c))}</b><small>@${escapar(c.nick)}</small></span>
+      <button class="btn pequeno" data-c="convidar" data-id="${c.perfil_id}">Chamar</button>
+    </div>`).join("");
 }
 
 async function aoClicarPainel(e) {
   const b = e.target.closest("[data-c]");
-  if (!b) return;
+  if (!b) { if (!e.target.closest(".popChamada")) fecharPops(); return; }
   const c = b.dataset.c;
   if (c === "mini") return document.getElementById("painelChamada").classList.toggle("mini");
   if (c === "cheia") {
@@ -216,41 +416,72 @@ async function aoClicarPainel(e) {
   }
   if (c === "desligar") {
     if (sessao) await sessao.desligar();
-    else { if (info?.id) atualizarChamada(info.id, "cancelada").catch(() => {}); limparTudo(); }
+    else { if (info?.id) sairDaChamada(info.id).catch(() => {}); limparTudo(); }
     return;
   }
+  if (c === "volumes") return abrirPop("popVolumes");
+  if (c === "adicionar") return abrirPop("popAdicionar");
   if (!sessao) return;
   try {
     if (c === "mic") sessao.alternarMicrofone();
     if (c === "cam") await sessao.alternarCamera();
-    if (c === "tela") await sessao.alternarTela();
-  } catch (erro) { toast(erro.message, "erro", 6000); }
+    if (c === "somTela") sessao.alternarAudioTela();
+    if (c === "tela") {
+      if (sessao.local.telaVideo) await sessao.pararTela();
+      else abrirPop("popTela");
+    }
+    if (c === "comecarTela") {
+      fecharPops();
+      const r = await sessao.compartilharTela({ audio: pref.audioTela, qualidade: pref.qualidade });
+      if (r.ok && r.aviso) toast(r.aviso, "erro", 12000);
+      else if (r.ok) toast(r.comAudio ? "Transmitindo a tela com áudio." : "Transmitindo a tela (sem áudio).", "ok");
+    }
+    if (c === "convidar") {
+      b.disabled = true;
+      await convidarParaChamada(info.id, b.dataset.id);
+      const p = pessoa(b.dataset.id); p.status = "chamando"; p.perfil = perfilDe(b.dataset.id);
+      toast("Chamando " + nomeDe(p.perfil) + "…", "ok");
+      fecharPops(); pintarTudo(); carregarParticipantes();
+    }
+  } catch (erro) { toast(erro.message, "erro", 7000); if (c === "convidar") b.disabled = false; }
   pintarControles();
 }
 
 function limparTudo() {
   pararSom(); pararSom = () => {};
-  clearInterval(timerRelogio); clearTimeout(timerNinguem);
+  clearInterval(timerRelogio); clearTimeout(timerSozinho); clearTimeout(timerParticipantes); timerSozinho = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  document.querySelectorAll("#audiosChamada audio").forEach((a) => { a.srcObject = null; });
   document.getElementById("painelChamada")?.remove();
-  sessao = null; info = null; midiaRemota = null;
+  sessao = null; info = null; pessoas = new Map(); presentes = [];
 }
 
 // ---------- mudanças vindas do banco (tempo real) ----------
-function aoMudar(evento, nova) {
-  if (!nova?.id) return;
+async function aoMudarParticipante(evento, nova, velha) {
+  if (!nova?.chamada_id) return;
   const eu = app.usuario.id;
-  if (evento === "INSERT" && nova.para === eu && nova.status === "chamando") {
-    if (sessao || recebendo) { atualizarChamada(nova.id, "recusada").catch(() => {}); return; } // já estou em outra chamada
-    if (Date.now() - new Date(nova.criado_em) > 45000) return;
-    mostrarRecebendo(nova);
+  if (nova.perfil_id === eu) {
+    if (nova.status === "chamando" && (evento === "INSERT" || velha?.status !== "chamando") && info?.id !== nova.chamada_id) {
+      if (Date.now() - new Date(nova.criado_em) > 45000) return;
+      if (sessao || recebendo) { recusarChamada(nova.chamada_id).catch(() => {}); return; }   // já estou em outra chamada
+      const chamada = await buscarChamada(nova.chamada_id).catch(() => null);
+      if (chamada && !FIM.includes(chamada.status)) mostrarRecebendo(chamada, nova.convidado_por);
+    } else if (nova.status !== "chamando" && recebendo?.chamada.id === nova.chamada_id) fecharRecebendo();
     return;
   }
-  if (evento !== "UPDATE") return;
-  if (recebendo?.chamada.id === nova.id && nova.status !== "chamando") fecharRecebendo();
+  if (info?.id !== nova.chamada_id) return;
+  const p = pessoas.get(nova.perfil_id);
+  if (nova.status === "recusou" && p?.status === "chamando") toast(nomeDe(p.perfil) + " recusou a chamada.", "info");
+  if (nova.status === "perdida" && p?.status === "chamando") toast(nomeDe(p.perfil) + " não atendeu.", "info");
+  carregarParticipantes();
+}
+
+function aoMudarChamada(evento, nova) {
+  if (!nova?.id || evento !== "UPDATE") return;
+  if (recebendo?.chamada.id === nova.id && FIM.includes(nova.status)) fecharRecebendo();
   if (info?.id !== nova.id) return;
-  if (nova.status === "aceita" && info.souQuemLigou) { info.status = "conectando"; pararSom(); clearTimeout(timerNinguem); pintarStatus(); }
-  const fim = { recusada: nomeDe(info.outro) + " recusou a chamada.", cancelada: "A chamada foi cancelada.", perdida: "Chamada não atendida.", encerrada: "Chamada encerrada." };
+  if (nova.status === "aceita" && info.status === "chamando") { info.status = "conectando"; pararSom(); pintarStatus(); }
+  const fim = { recusada: "A chamada foi recusada.", cancelada: "A chamada foi cancelada.", perdida: "Chamada não atendida.", encerrada: "Chamada encerrada." };
   if (fim[nova.status]) { if (sessao) sessao.encerrarLocal(fim[nova.status]); else { toast(fim[nova.status], "info"); limparTudo(); } }
 }
 
@@ -263,9 +494,10 @@ export function iniciar(contexto) {
     app.ligarNaConversa = app.ligarPara = () => toast("Rode a migração 003 no Supabase para ativar as chamadas.", "erro");
     return;
   }
-  aoMudarChamadas(aoMudar);
-  // fechou a aba no meio da chamada: avisa o outro lado
-  addEventListener("pagehide", () => { if (sessao) sessao.desligar(); else if (info?.id) atualizarChamada(info.id, "cancelada").catch(() => {}); });
+  aoMudarChamadas({ chamada: aoMudarChamada, participante: aoMudarParticipante });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") fecharPops(); });
+  // fechou a aba no meio da chamada: sai (os outros continuam)
+  addEventListener("pagehide", () => { if (sessao) sessao.desligar(); else if (info?.id) sairDaChamada(info.id).catch(() => {}); });
 }
 
 export async function encerrarTudo() {

@@ -62,7 +62,13 @@ try {
   else if (social.status === 401 || social.status === 403 || social.corpo?.code === "42501") ok("Migração 003 aplicada (funções sociais existem e estão fechadas para visitantes).");
   else aviso(`Migração 003: resposta inesperada (HTTP ${social.status}: ${social.corpo?.message || ""}).`);
 
-  // 6. Storage (bucket de fotos)
+  // 6. migração 004 (chamadas em grupo)
+  const grupo = await pedir("/rest/v1/rpc/entrar_na_chamada", { method: "POST", body: JSON.stringify({ p_chamada: "00000000-0000-0000-0000-000000000000" }) });
+  if (grupo.corpo?.code === "PGRST202" || grupo.status === 404) ruim("Migração 004 NÃO aplicada: rode supabase/migrations/004_chamadas_grupo.sql.");
+  else if (grupo.status === 401 || grupo.status === 403 || grupo.corpo?.code === "42501") ok("Migração 004 aplicada (chamadas em grupo, fechadas para visitantes).");
+  else aviso(`Migração 004: resposta inesperada (HTTP ${grupo.status}: ${grupo.corpo?.message || ""}).`);
+
+  // 7. Storage (bucket de fotos)
   const bucket = await pedir("/storage/v1/object/public/avatares/__teste_inexistente__.webp");
   const msg = JSON.stringify(bucket.corpo || "");
   if (/bucket not found/i.test(msg)) ruim("Bucket 'avatares' não existe: ele é criado pela migração 002.");

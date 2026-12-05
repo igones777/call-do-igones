@@ -729,50 +729,88 @@ button.canal:hover { background: rgba(148, 163, 184, .07); color: var(--texto); 
 .redondo.recusar { background: var(--vermelho); box-shadow: 0 0 26px -4px rgba(244, 63, 94, .8); }
 @keyframes balancar { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-6deg); } 60% { transform: rotate(0); } }
 
-/* chamada em andamento */
+/* chamada em andamento (grupo: até 4 pessoas) */
 .painelChamada { position: fixed; z-index: 120; top: 0; right: 0; bottom: 0; left: 352px; display: flex; flex-direction: column; background: radial-gradient(800px 400px at 50% 0%, rgba(37, 99, 235, .2), transparent 70%), #05070C; border-left: 1px solid var(--borda); animation: paginaEntra .3s both; }
-.topoChamada { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
-.quemChamada { display: flex; align-items: center; gap: 10px; }
-.quemChamada b { display: block; font-size: 15px; }
+.topoChamada { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 58px; }
+.quemChamada { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.quemChamada b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
 .quemChamada small { display: block; font-size: 12.5px; color: var(--claro); font-variant-numeric: tabular-nums; }
+.pilhaAvatares { display: flex; }
+.pilhaAvatares .avatar + .avatar { margin-left: -10px; }
+.pilhaAvatares .avatar { box-shadow: 0 0 0 2px #05070C; }
+.infoTransmissao { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: #fff; background: rgba(37, 99, 235, .25); border: 1px solid rgba(96, 165, 250, .4); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.infoTransmissao::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #F43F5E; box-shadow: 0 0 10px #F43F5E; animation: pulsar 1.4s ease-in-out infinite; }
 .palcoVideos { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; padding: 4px 16px; position: relative; }
-.comTela .palcoVideos { grid-template-columns: 1fr 280px; grid-template-rows: 1fr; }
+.areaTelas { display: none; min-height: 0; gap: 12px; }
+.comTela .palcoVideos { grid-template-columns: 1fr 240px; }
+.comTela .areaTelas { display: grid; grid-auto-rows: minmax(0, 1fr); }
+.areaTelas[data-qtd="2"], .areaTelas[data-qtd="3"], .areaTelas[data-qtd="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gradePessoas { display: grid; gap: 12px; min-height: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.gradePessoas[data-qtd="1"] { grid-template-columns: 1fr; }
+.gradePessoas[data-qtd="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gradePessoas[data-qtd="3"], .gradePessoas[data-qtd="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.comTela .gradePessoas { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(0, 150px); align-content: start; overflow-y: auto; }
 .tile { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #111A2E, #080B13); border: 1px solid var(--borda); display: grid; place-items: center; min-height: 0; }
 .tile video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.tilePessoa video { object-fit: cover; }
 .tile video.espelho { transform: scaleX(-1); }
-.tileTela { grid-row: span 2; }
-.comTela .tileRemoto { align-self: start; aspect-ratio: 16 / 10; }
-.tileLocal { position: absolute; right: 28px; bottom: 14px; width: 220px; aspect-ratio: 16 / 10; z-index: 2; box-shadow: 0 16px 40px -10px rgba(0, 0, 0, .9); }
-.tileLocal video { object-fit: cover; }
 .semVideo { display: grid; place-items: center; }
-.tocando .tileRemoto .semVideo .avatar { animation: pulsar 1.4s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(0, 163, 255, .5); }
-.rotuloTile { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 650; background: rgba(0, 0, 0, .6); }
-.tileRemoto.mudo .rotuloTile::after { content: " · microfone desligado"; color: #FB7185; }
+.tocandoTile .semVideo .avatar { animation: pulsar 1.4s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(0, 163, 255, .5); }
+.tocandoTile { border-style: dashed; border-color: rgba(96, 165, 250, .45); }
+.rotuloTile { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); padding: 3px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 650; background: rgba(0, 0, 0, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.micTile { display: inline-grid; color: #FB7185; }
+.micTile[hidden] { display: none; }
+.estadoTile { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 650; color: var(--claro); }
+.estadoTile:empty { display: none; }
 .tileCheia { position: absolute; top: 10px; right: 10px; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity .2s; }
 .tile:hover .tileCheia, .tileCheia:focus-visible { opacity: 1; }
 .tile:fullscreen { border-radius: 0; border: none; }
 .controlesChamada { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 16px; flex-wrap: wrap; }
+.grupoControle { display: inline-flex; gap: 6px; }
 .controle { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(30, 40, 64, .9); border: 1px solid var(--bordaForte); transition: background .15s, transform .15s; }
+.controle[hidden] { display: none; }
 .controle:hover { background: #2A3858; }
 .controle:active { transform: scale(.92); }
+.controle:disabled { opacity: .45; cursor: not-allowed; }
 .controle.desligado { background: #fff; color: #0B1220; }
 .controle.ligado { background: var(--azul); border-color: var(--claro); box-shadow: 0 0 20px -4px var(--neon); }
 .controle.desligarCh { width: 68px; border-radius: 27px; background: var(--vermelho); border-color: transparent; }
 .controle.desligarCh:hover { background: #E11D48; }
-.controleVolume { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 16px; border-radius: 27px; background: rgba(30, 40, 64, .9); border: 1px solid var(--bordaForte); color: var(--suave); }
-.controleVolume input { width: 100px; accent-color: var(--neon); }
+/* menus da chamada (tela, volumes, chamar alguém) */
+.popChamada { position: absolute; z-index: 5; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: grid; gap: 12px; padding: 18px; border-radius: 18px; background: rgba(13, 17, 27, .97); border: 1px solid rgba(96, 165, 250, .3); box-shadow: 0 30px 70px -10px rgba(0, 0, 0, .95); animation: aparecer .25s var(--mola) both; }
+.popChamada[hidden] { display: none; }
+.popChamada > b { font-size: 15px; }
+.linhaOpcao { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-weight: 650; }
+.linhaOpcao input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--neon); }
+.linhaOpcao small, .linhaAdicionar small { display: block; font-weight: 450; font-size: 12.5px; color: var(--cinza); }
+.rotuloPop { font-size: 12.5px; font-weight: 650; color: var(--cinza); text-transform: uppercase; letter-spacing: .06em; }
+.segmentos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.segmentos label { cursor: pointer; }
+.segmentos input { position: absolute; opacity: 0; pointer-events: none; }
+.segmentos span { display: block; text-align: center; padding: 9px 4px; border-radius: 10px; font-size: 13px; font-weight: 650; background: rgba(30, 40, 64, .9); border: 1px solid var(--bordaForte); transition: background .15s; }
+.segmentos input:checked + span { background: var(--azul); border-color: var(--claro); }
+.segmentos input:focus-visible + span { outline: 2px solid var(--neon); outline-offset: 2px; }
+.dicaPop { font-size: 12.5px; color: var(--cinza); line-height: 1.5; }
+.dicaPop b { color: var(--branco); }
+.linhaVolume { display: grid; grid-template-columns: 18px 90px 1fr 42px; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--suave); }
+.linhaVolume input { accent-color: var(--neon); width: 100%; }
+.linhaVolume output { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.listaAdicionar { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.linhaAdicionar { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; }
+.linhaAdicionar:hover { background: rgba(255, 255, 255, .04); }
+.linhaAdicionar > span { flex: 1; min-width: 0; }
+.vazioPop { color: var(--cinza); font-size: 14px; }
 /* minimizada: vira um cartão flutuante e o chat continua usável */
-.painelChamada.mini { top: auto; left: auto; right: 16px; bottom: 16px; width: 340px; height: auto; border-radius: 20px; border: 1px solid rgba(96, 165, 250, .3); box-shadow: 0 30px 70px -10px rgba(0, 0, 0, .95); }
-.painelChamada.mini .palcoVideos { height: 180px; flex: none; padding: 0 12px; }
-.painelChamada.mini .tileLocal { width: 96px; right: 18px; bottom: 6px; }
+.painelChamada.mini { top: auto; left: auto; right: 16px; bottom: 16px; width: 360px; height: auto; border-radius: 20px; border: 1px solid rgba(96, 165, 250, .3); box-shadow: 0 30px 70px -10px rgba(0, 0, 0, .95); }
+.painelChamada.mini .palcoVideos { height: 190px; flex: none; padding: 0 12px; }
 .painelChamada.mini.comTela .palcoVideos { grid-template-columns: 1fr; }
-.painelChamada.mini .tileRemoto { display: none; }
-.painelChamada.mini:not(.comTela) .tileRemoto { display: grid; }
+.painelChamada.mini.comTela .gradePessoas { display: none; }
+.painelChamada.mini .infoTransmissao { display: none; }
 .painelChamada.mini .controlesChamada { gap: 8px; padding: 12px; }
-.painelChamada.mini .controle { width: 44px; height: 44px; }
-.painelChamada.mini .controleVolume { display: none; }
-.painelChamada.mini .semVideo .avatar { width: 64px !important; height: 64px !important; }
-
+.painelChamada.mini .controle { width: 42px; height: 42px; }
+.painelChamada.mini [data-c="volumes"], .painelChamada.mini [data-c="adicionar"] { display: none; }
+.painelChamada.mini .semVideo .avatar { width: 52px !important; height: 52px !important; }
+.painelChamada.mini .popChamada { bottom: 70px; }
 .veu { display: none; }
 
 /* ---------- 7. RESPONSIVO (notebook, tablet, celular) ---------- */
@@ -817,9 +855,8 @@ button.canal:hover { background: rgba(148, 163, 184, .07); color: var(--texto); 
   .abrirMenu { display: grid; }
   .principal { height: 100vh; height: 100dvh; }
   .painelChamada { left: 0; border-left: none; }
-  .comTela .palcoVideos { grid-template-columns: 1fr; grid-template-rows: 2fr 1fr; }
-  .comTela .tileRemoto { aspect-ratio: auto; align-self: stretch; }
-  .tileLocal { width: 120px; right: 22px; }
+  .comTela .palcoVideos { grid-template-columns: 1fr; grid-template-rows: 3fr 2fr; }
+  .comTela .gradePessoas { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
   .proximos { grid-template-columns: 1fr 1fr; }
   .toasts { left: 12px; right: 12px; bottom: 76px; }
   .toast { max-width: none; }
@@ -852,7 +889,7 @@ button.canal:hover { background: rgba(148, 163, 184, .07); color: var(--texto); 
   .caixaMsg { margin: 6px 8px 10px; }
   .controlesChamada { gap: 8px; }
   .controle { width: 48px; height: 48px; }
-  .controleVolume { order: 5; width: 100%; justify-content: center; height: 40px; }
+  .popChamada { bottom: 150px; }
   .painelChamada.mini { left: 12px; right: 12px; width: auto; }
   .conteudo { padding: 16px 12px 40px; }
   .boasVindas { padding: 24px 22px; }

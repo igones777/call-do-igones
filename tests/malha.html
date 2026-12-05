@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Teste da malha de chamadas (3 pessoas)</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080A10; color: #F8FAFC; font: 16px system-ui; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    #log { position: fixed; left: 16px; top: 16px; white-space: pre; font: 13px monospace; background: rgba(0,0,0,.6); padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Esta página é só para testes automáticos (não vai para o site publicado).
+       Ela desenha uma animação e toca um som: é isso que vira a "tela
+       compartilhada com áudio" no teste. -->
+  <canvas id="quadro"></canvas>
+  <div id="log">carregando…</div>
+  <script type="module" src="./malha.js"></script>
+</body>
+</html>

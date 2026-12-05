@@ -1,20 +1,25 @@
 // =====================================================================
-//  CHAMADAS — voz, vídeo e compartilhamento de tela com WebRTC.
+//  CHAMADAS — voz, vídeo e tela compartilhada (com áudio) em grupo.
 //
-//  • O áudio/vídeo vai DIRETO entre os dois navegadores (criptografado
-//    pelo próprio WebRTC). O Supabase só guarda o registro da chamada
-//    (tabela "chamadas") e faz a SINALIZAÇÃO: troca de oferta/resposta e
-//    candidatos de rede pelo canal privado chamada:<id> (Realtime
-//    broadcast, liberado só para quem ligou e quem recebeu).
-//  • Conexão: STUN público do Google + TURN opcional (variáveis
-//    VITE_TURN_* no .env). Sem TURN, algumas redes (4G, empresas)
-//    podem não conseguir ligar — veja o LEIA-ME.
-//  • A conexão é criada com 3 faixas fixas: áudio, câmera e tela. Ligar
-//    câmera ou tela só troca a faixa (replaceTrack): não precisa
-//    renegociar, então alternar voz ↔ vídeo é instantâneo.
+//  • Até 4 pessoas. Cada par de pessoas tem a sua própria conexão
+//    WebRTC direta ("malha"): o áudio e o vídeo vão de navegador para
+//    navegador, criptografados pelo próprio WebRTC. Nada passa pelo
+//    Supabase além do registro da chamada e da SINALIZAÇÃO.
+//  • Sinalização: canal privado chamada:<id> do Supabase Realtime. A
+//    "presença" do canal diz quem está na chamada; cada mensagem leva
+//    de/para. Só quem foi chamado ou está na chamada entra no canal
+//    (regra no banco, migração 004).
+//  • Cada conexão tem 4 faixas fixas, na ordem: microfone, câmera,
+//    vídeo da tela e ÁUDIO DA TELA. Ligar/desligar qualquer uma só troca
+//    a faixa (replaceTrack), sem renegociar. Microfone e áudio da tela
+//    são faixas separadas: dá para silenciar um sem mexer no outro, e
+//    quem recebe controla o volume de cada um separadamente.
+//  • Rede: STUN público do Google + TURN opcional (VITE_TURN_* no .env).
 // =====================================================================
 import { supabase } from "../lib/supabase.js";
 import { falhar } from "./social.js";
+
+export const MAX_PESSOAS = 4;
 
 function servidoresIce() {
   const lista = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
@@ -24,29 +29,54 @@ function servidoresIce() {
 }
 export const temTurn = () => servidoresIce().length > 1;
 export const podeCompartilharTela = () => Boolean(navigator.mediaDevices?.getDisplayMedia);
+const ehMac = () => /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 
+// ---------------------------------------------------------------------
+//  Banco (registro da chamada e participantes)
+// ---------------------------------------------------------------------
 export async function iniciarChamada(conversaId, tipo) {
   const { data, error } = await supabase.rpc("iniciar_chamada", { p_conversa: conversaId, p_tipo: tipo });
   if (error) falhar(error);
   return data;
 }
-export async function atualizarChamada(id, status) {
-  const { error } = await supabase.rpc("atualizar_chamada", { p_id: id, p_status: status });
+export async function entrarNaChamada(id) {
+  const { error } = await supabase.rpc("entrar_na_chamada", { p_chamada: id });
   if (error) falhar(error);
+}
+export async function recusarChamada(id) {
+  const { error } = await supabase.rpc("recusar_chamada", { p_chamada: id });
+  if (error) falhar(error);
+}
+export async function sairDaChamada(id) {
+  const { error } = await supabase.rpc("sair_da_chamada", { p_chamada: id });
+  if (error) falhar(error);
+}
+export async function convidarParaChamada(id, amigoId) {
+  const { error } = await supabase.rpc("convidar_para_chamada", { p_chamada: id, p_amigo: amigoId });
+  if (error) falhar(error);
+}
+export async function participantesDaChamada(id) {
+  const { data, error } = await supabase.rpc("participantes_da_chamada", { p_chamada: id });
+  if (error) falhar(error);
+  return data || [];
 }
 export async function buscarChamada(id) {
   const { data, error } = await supabase.from("chamadas").select("*").eq("id", id).maybeSingle();
   if (error) falhar(error);
   return data;
 }
-/** Chamadas novas e mudanças de estado (tocando, aceita, encerrada...). */
-export function aoMudarChamadas(callback) {
+/** Mudanças nas chamadas (estado geral) e nos participantes (convites, entrou, saiu). */
+export function aoMudarChamadas({ chamada, participante }) {
   const canal = supabase.channel("chamadas-" + Math.random().toString(36).slice(2))
-    .on("postgres_changes", { event: "*", schema: "public", table: "chamadas" }, (p) => callback(p.eventType, p.new, p.old))
+    .on("postgres_changes", { event: "*", schema: "public", table: "chamadas" }, (p) => chamada?.(p.eventType, p.new, p.old))
+    .on("postgres_changes", { event: "*", schema: "public", table: "chamada_participantes" }, (p) => participante?.(p.eventType, p.new, p.old))
     .subscribe();
   return () => supabase.removeChannel(canal);
 }
 
+// ---------------------------------------------------------------------
+//  Microfone, câmera e tela
+// ---------------------------------------------------------------------
 function erroDeMidia(e, oque) {
   if (e?.name === "NotAllowedError") return new Error(`Permissão de ${oque} negada. Libere no cadeado ao lado do endereço do site.`);
   if (e?.name === "NotFoundError") return new Error(`Nenhum ${oque} encontrado neste aparelho.`);
@@ -54,8 +84,9 @@ function erroDeMidia(e, oque) {
   if (!window.isSecureContext) return new Error("Chamadas só funcionam em https:// ou em localhost.");
   return new Error(`Não consegui acessar o ${oque}.`);
 }
-
 export async function pegarMicrofone() {
+  // cancelamento de eco ligado: o som que sai dos alto-falantes (vozes e
+  // transmissões dos outros) não volta pelo seu microfone
   try { return (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0]; }
   catch (e) { throw erroDeMidia(e, "microfone"); }
 }
@@ -64,22 +95,81 @@ export async function pegarCamera() {
   catch (e) { throw erroDeMidia(e, "câmera"); }
 }
 
+/** Perfis de qualidade da transmissão. O WebRTC ajusta sozinho conforme a conexão. */
+export const QUALIDADES = {
+  auto:    { nome: "Automática", fps: 60, dica: "motion", preferencia: "balanced",            bitrate: 6_000_000 },
+  nitidez: { nome: "1080p 30 FPS", fps: 30, dica: "detail", preferencia: "maintain-resolution", bitrate: 4_500_000 },
+  fluidez: { nome: "1080p 60 FPS", fps: 60, dica: "motion", preferencia: "maintain-framerate",  bitrate: 8_000_000 },
+};
+
+/** Explica por que o áudio da tela não veio, conforme o que foi escolhido. */
+function motivoSemAudio(superficie) {
+  if (superficie === "browser") return "O áudio não veio: ao escolher a aba, deixe ligada a opção \"Compartilhar áudio da aba\".";
+  if (superficie === "window") return "Este navegador/sistema não captura o som de uma janela sozinha. Para transmitir o som, compartilhe a tela inteira" + (ehMac() ? " (no Windows) ou uma aba." : " e ligue \"Compartilhar áudio do sistema\", ou compartilhe uma aba.");
+  if (ehMac()) return "O macOS não deixa o navegador capturar o som do sistema. Para transmitir com som, compartilhe uma aba do navegador.";
+  return "O áudio não veio: na janela de compartilhamento, ligue \"Compartilhar áudio do sistema\".";
+}
+
+// estéreo e taxa maior no Opus (melhor para música e jogos)
+function sdpComEstereo(sdp) {
+  const pt = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i)?.[1];
+  if (!pt) return sdp;
+  return sdp.replace(new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`), (linha, params) =>
+    /stereo=1/.test(params) ? linha : `a=fmtp:${pt} ${params};stereo=1;sprop-stereo=1;maxaveragebitrate=192000`);
+}
+
+function origemSdp(sdp) {
+  const m = sdp.match(/^o=\S+ (\S+) (\d+)/m);
+  return { sessao: m?.[1], versao: Number(m?.[2] || 0) };
+}
+
 // ---------------------------------------------------------------------
-//  Uma chamada em andamento
-//  eventos: { conexao(estado), midiaLocal({audio,cam,tela}), midiaRemota({audio,cam,tela}),
-//             estadoRemoto({mic,cam,tela}), fim(motivo), erro(msg) }
+//  Sinalização pelo Supabase Realtime (canal privado + presença)
+// ---------------------------------------------------------------------
+export function sinalizacaoSupabase(chamadaId, meuId) {
+  let canal = null;
+  return {
+    async entrar({ aoMensagem, aoPresentes }) {
+      canal = supabase.channel("chamada:" + chamadaId, { config: { private: true, broadcast: { self: false }, presence: { key: meuId } } });
+      canal.on("broadcast", { event: "sinal" }, ({ payload }) => aoMensagem(payload));
+      canal.on("presence", { event: "sync" }, () => aoPresentes(Object.keys(canal.presenceState())));
+      await new Promise((ok, erro) => {
+        const t = setTimeout(() => erro(new Error("O servidor de tempo real não respondeu.")), 10000);
+        canal.subscribe((s) => {
+          if (s === "SUBSCRIBED") { clearTimeout(t); ok(); }
+          else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") { clearTimeout(t); erro(new Error("Sem permissão no canal da chamada (confira a migração 004).")); }
+        });
+      });
+      await canal.track({ desde: Date.now() });
+    },
+    enviar(m) { return canal?.send({ type: "broadcast", event: "sinal", payload: m }); },
+    sair() { if (!canal) return; canal.untrack().catch(() => {}); supabase.removeChannel(canal); canal = null; },
+  };
+}
+
+// ---------------------------------------------------------------------
+//  Uma chamada em andamento (eu + até 3 pessoas)
+//  eventos:
+//    midiaLocal(local)                local = { audio, cam, telaVideo, telaAudio }
+//    entrou(id) / saiu(id)            alguém conectou/desconectou da malha
+//    midiaRemota(id, midia)           midia = { audio, cam, telaVideo, telaAudio } (faixas recebidas)
+//    estadoRemoto(id, estado)         estado = { mic, cam, tela, telaAudio }
+//    conexao(id, estado)              "connecting" | "connected" | "failed" ...
+//    presentes(lista)                 ids de quem está no canal agora (inclui eu)
+//    transmissao({ largura, altura, fps } | null)
+//    erro(msg), fim(motivo)
 // ---------------------------------------------------------------------
 export class SessaoChamada {
-  constructor({ id, souQuemLigou, tipo, eventos }) {
-    Object.assign(this, { id, souQuemLigou, tipo, eventos });
-    this.local = { audio: null, cam: null, tela: null };
-    this.estado = { mic: true, cam: false, tela: false };
-    this.filaIce = [];
-    this.ofertou = false;
+  constructor({ id, meuId, tipo, eventos, sinalizacao }) {
+    Object.assign(this, { id, meuId, tipo, eventos });
+    this.sinal = sinalizacao || sinalizacaoSupabase(id, meuId);
+    this.local = { audio: null, cam: null, telaVideo: null, telaAudio: null };
+    this.estado = { mic: true, cam: false, tela: false, telaAudio: false };
+    this.qualidade = "auto";
+    this.pares = new Map();     // id → { pc, t:{audio,cam,telaVideo,telaAudio}, ofertante, filaIce, negociado }
     this.acabou = false;
   }
 
-  /** Pega microfone (e câmera, se for vídeo), abre a conexão e o canal de sinalização. */
   async preparar() {
     this.local.audio = await pegarMicrofone();
     if (this.tipo === "video") {
@@ -87,84 +177,166 @@ export class SessaoChamada {
       catch (e) { this.eventos.erro?.(e.message + " A chamada continua só com áudio."); }
     }
     this.eventos.midiaLocal?.(this.local);
-
-    this.pc = new RTCPeerConnection({ iceServers: servidoresIce() });
-    this.pc.onicecandidate = (e) => { if (e.candidate) this.enviar({ tipo: "ice", c: e.candidate.toJSON() }); };
-    this.pc.onconnectionstatechange = () => {
-      const s = this.pc.connectionState;
-      this.eventos.conexao?.(s);
-      if (s === "failed") this.eventos.erro?.("Não foi possível conectar a chamada (rede bloqueando). Veja no LEIA-ME como configurar um servidor TURN.");
-    };
-    if (this.souQuemLigou) {
-      this.tAudio = this.pc.addTransceiver(this.local.audio, { direction: "sendrecv" });
-      this.tCam = this.pc.addTransceiver(this.local.cam || "video", { direction: "sendrecv" });
-      this.tTela = this.pc.addTransceiver("video", { direction: "sendrecv" });
-    }
-
-    this.canal = supabase.channel("chamada:" + this.id, { config: { private: true, broadcast: { self: false } } });
-    this.canal.on("broadcast", { event: "sinal" }, ({ payload }) => this.tratar(payload).catch((e) => this.eventos.erro?.("Falha na conexão: " + e.message)));
-    await new Promise((ok, erro) => {
-      const t = setTimeout(() => erro(new Error("O servidor de tempo real não respondeu.")), 10000);
-      this.canal.subscribe((s) => {
-        if (s === "SUBSCRIBED") { clearTimeout(t); ok(); }
-        else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") { clearTimeout(t); erro(new Error("Sem permissão no canal da chamada (confira a migração 003).")); }
-      });
+    // tudo que mexe nas conexões roda em fila, um de cada vez (evita duas
+    // ofertas/respostas ao mesmo tempo na mesma conexão)
+    await this.sinal.entrar({
+      aoMensagem: (m) => this.emFila(() => this.tratar(m)),
+      aoPresentes: (lista) => this.emFila(() => this.aoPresentes(lista)),
     });
+    this.timerStats = setInterval(() => this.medirTransmissao(), 2000);
   }
 
-  /** Quem atendeu avisa que está pronto; repete até a oferta chegar. */
-  avisarPronto() {
-    const tentar = (n) => {
-      if (this.acabou || this.pc?.remoteDescription || n > 8) return;
-      this.enviar({ tipo: "pronto" });
-      setTimeout(() => tentar(n + 1), 1500);
+  emFila(tarefa) {
+    this.fila = (this.fila || Promise.resolve()).then(tarefa).catch((e) => { if (!this.acabou) this.eventos.erro?.("Falha na conexão: " + e.message); });
+    return this.fila;
+  }
+
+  // ---------- quem está na chamada ----------
+  async aoPresentes(lista) {
+    if (this.acabou) return;
+    const outros = lista.filter((id) => id !== this.meuId);
+    this.presentes = outros;
+    for (const id of outros) if (!this.pares.has(id)) await this.conectarCom(id);
+    // sumiu da presença: pode ser só a internet oscilando. Espera um pouco e
+    // só derruba se a pessoa não voltou E a conexão direta também caiu.
+    for (const id of [...this.pares.keys()]) if (!outros.includes(id)) this.conferirSaida(id, 0);
+    this.eventos.presentes?.(lista);
+  }
+
+  conferirSaida(id, tentativa) {
+    const par = this.pares.get(id);
+    if (!par || par.conferindo && tentativa === 0) return;
+    par.conferindo = true;
+    setTimeout(() => this.emFila(() => {
+      const atual = this.pares.get(id);
+      if (atual !== par || this.acabou) return;
+      if (this.presentes?.includes(id)) { par.conferindo = false; return; }
+      const viva = ["connected", "connecting", "new"].includes(par.pc.connectionState);
+      if (viva && tentativa < 5) { par.conferindo = false; this.conferirSaida(id, tentativa + 1); return; }
+      this.removerPar(id, true);
+    }), 4000);
+  }
+
+  criarPar(id, ofertante) {
+    const pc = new RTCPeerConnection({ iceServers: servidoresIce() });
+    const par = { id, pc, t: null, ofertante, filaIce: [], negociado: false, criadoEm: performance.now() };
+    pc.onicecandidate = (e) => { if (e.candidate) this.enviar({ tipo: "ice", para: id, c: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      this.eventos.conexao?.(id, s);
+      if (s === "failed") {
+        if (par.ofertante && !par.reiniciou) { par.reiniciou = true; this.ofertar(par, true).catch(() => {}); }
+        else this.eventos.erro?.("Não foi possível conectar com uma das pessoas (rede bloqueando). Veja no LEIA-ME como configurar um servidor TURN.");
+      }
     };
-    tentar(0);
+    this.pares.set(id, par);
+    this.eventos.entrou?.(id);
+    return par;
   }
 
-  enviar(dados) {
-    return this.canal?.send({ type: "broadcast", event: "sinal", payload: dados });
+  /** O de menor id faz a oferta: assim nunca os dois ofertam ao mesmo tempo. */
+  async conectarCom(id) {
+    if (this.pares.has(id)) return;
+    const ofertante = this.meuId < id;
+    const par = this.criarPar(id, ofertante);
+    if (!ofertante) { this.enviar({ tipo: "oi", para: id }); return; }
+    const l = this.local;
+    par.t = {
+      audio: par.pc.addTransceiver(l.audio || "audio", { direction: "sendrecv" }),
+      cam: par.pc.addTransceiver(l.cam || "video", { direction: "sendrecv" }),
+      telaVideo: par.pc.addTransceiver(l.telaVideo || "video", { direction: "sendrecv" }),
+      telaAudio: par.pc.addTransceiver(l.telaAudio || "audio", { direction: "sendrecv" }),
+    };
+    await this.ofertar(par);
   }
+
+  async ofertar(par, reiniciarIce = false) {
+    const oferta = await par.pc.createOffer(reiniciarIce ? { iceRestart: true } : undefined);
+    await par.pc.setLocalDescription({ type: "offer", sdp: sdpComEstereo(oferta.sdp) });
+    this.enviar({ tipo: "sdp", para: par.id, sdp: par.pc.localDescription.toJSON(), reinicio: reiniciarIce });
+  }
+
+  removerPar(id, avisar) {
+    const par = this.pares.get(id);
+    if (!par) return;
+    try { par.pc.close(); } catch {}
+    this.pares.delete(id);
+    if (avisar) this.eventos.saiu?.(id);
+  }
+
+  enviar(dados) { return this.sinal.enviar({ ...dados, de: this.meuId }); }
 
   async tratar(m) {
-    if (this.acabou || !m) return;
-    if (m.tipo === "pronto" && this.souQuemLigou && !this.ofertou) {
-      this.ofertou = true;
-      await this.pc.setLocalDescription(await this.pc.createOffer());
-      this.enviar({ tipo: "sdp", sdp: this.pc.localDescription.toJSON() });
-      this.enviarEstado();
-    } else if (m.tipo === "sdp" && m.sdp?.type === "offer" && !this.souQuemLigou) {
-      if (this.pc.remoteDescription) return;
-      await this.pc.setRemoteDescription(m.sdp);
-      [this.tAudio, this.tCam, this.tTela] = this.pc.getTransceivers();
-      for (const t of [this.tAudio, this.tCam, this.tTela]) t.direction = "sendrecv";
-      await this.tAudio.sender.replaceTrack(this.local.audio);
-      await this.tCam.sender.replaceTrack(this.local.cam);
-      await this.pc.setLocalDescription(await this.pc.createAnswer());
-      this.enviar({ tipo: "sdp", sdp: this.pc.localDescription.toJSON() });
-      await this.depoisDeNegociar();
-    } else if (m.tipo === "sdp" && m.sdp?.type === "answer" && this.souQuemLigou) {
-      if (this.pc.signalingState !== "have-local-offer") return;
-      await this.pc.setRemoteDescription(m.sdp);
-      await this.depoisDeNegociar();
+    if (this.acabou || !m || m.de === this.meuId || (m.para && m.para !== this.meuId)) return;
+    let par = this.pares.get(m.de);
+    if (m.tipo === "oi") {
+      // o outro lado chegou depois de mim e ainda não recebeu a oferta
+      if (par?.ofertante && !par.negociado && par.pc.localDescription) this.enviar({ tipo: "sdp", para: m.de, sdp: par.pc.localDescription.toJSON() });
+      else if (!par && this.meuId < m.de) await this.conectarCom(m.de);
+    } else if (m.tipo === "sdp" && m.sdp?.type === "offer") {
+      // a linha "o=" identifica a sessão de quem ofertou e a versão da oferta
+      const nova = origemSdp(m.sdp.sdp), atual = par?.pc.remoteDescription && origemSdp(par.pc.remoteDescription.sdp);
+      if (atual && nova.sessao === atual.sessao && nova.versao <= atual.versao) return;   // oferta repetida
+      if (par && (par.ofertante || (atual && nova.sessao !== atual.sessao))) {
+        // a outra pessoa recarregou a página: recomeça a conexão com ela
+        this.removerPar(m.de, false); par = null;
+      }
+      par ||= this.criarPar(m.de, false);
+      await par.pc.setRemoteDescription(m.sdp);
+      if (!par.t) {
+        const [audio, cam, telaVideo, telaAudio] = par.pc.getTransceivers();
+        par.t = { audio, cam, telaVideo, telaAudio };
+        for (const t of Object.values(par.t)) t.direction = "sendrecv";
+        await this.colocarFaixas(par);
+      }
+      const resposta = await par.pc.createAnswer();
+      await par.pc.setLocalDescription({ type: "answer", sdp: sdpComEstereo(resposta.sdp) });
+      this.enviar({ tipo: "sdp", para: m.de, sdp: par.pc.localDescription.toJSON() });
+      await this.depoisDeNegociar(par);
+    } else if (m.tipo === "sdp" && m.sdp?.type === "answer") {
+      if (!par || par.pc.signalingState !== "have-local-offer") return;
+      await par.pc.setRemoteDescription(m.sdp);
+      await this.depoisDeNegociar(par);
     } else if (m.tipo === "ice") {
-      if (this.pc.remoteDescription) await this.pc.addIceCandidate(m.c).catch(() => {});
-      else this.filaIce.push(m.c);
+      if (!par) return;
+      if (par.pc.remoteDescription) await par.pc.addIceCandidate(m.c).catch(() => {});
+      else par.filaIce.push(m.c);
     } else if (m.tipo === "estado") {
-      this.eventos.estadoRemoto?.(m.estado);
+      this.eventos.estadoRemoto?.(m.de, m.estado);
     } else if (m.tipo === "desligar") {
-      this.encerrarLocal("A outra pessoa desligou.");
+      this.removerPar(m.de, true);
     }
   }
 
-  async depoisDeNegociar() {
-    for (const c of this.filaIce.splice(0)) await this.pc.addIceCandidate(c).catch(() => {});
-    this.eventos.midiaRemota?.({ audio: this.tAudio.receiver.track, cam: this.tCam.receiver.track, tela: this.tTela.receiver.track });
-    this.enviarEstado();
+  async colocarFaixas(par) {
+    const l = this.local;
+    await Promise.all([
+      par.t.audio.sender.replaceTrack(l.audio),
+      par.t.cam.sender.replaceTrack(l.cam),
+      par.t.telaVideo.sender.replaceTrack(l.telaVideo),
+      par.t.telaAudio.sender.replaceTrack(l.telaAudio),
+    ]);
+  }
+
+  async depoisDeNegociar(par) {
+    for (const c of par.filaIce.splice(0)) await par.pc.addIceCandidate(c).catch(() => {});
+    if (!par.negociado) {
+      par.negociado = true;
+      const r = par.t;
+      this.eventos.midiaRemota?.(par.id, { audio: r.audio.receiver.track, cam: r.cam.receiver.track, telaVideo: r.telaVideo.receiver.track, telaAudio: r.telaAudio.receiver.track });
+    }
+    await this.aplicarQualidade(par).catch(() => {});
+    this.enviar({ tipo: "estado", para: par.id, estado: { ...this.estado } });
   }
 
   enviarEstado() { this.enviar({ tipo: "estado", estado: { ...this.estado } }); }
 
+  async trocarFaixa(qual, faixa) {
+    await Promise.all([...this.pares.values()].filter((p) => p.t).map((p) => p.t[qual].sender.replaceTrack(faixa).catch(() => {})));
+  }
+
+  // ---------- controles ----------
+  /** Silencia só o microfone; o áudio da transmissão continua indo. */
   alternarMicrofone() {
     this.estado.mic = !this.estado.mic;
     if (this.local.audio) this.local.audio.enabled = this.estado.mic;
@@ -172,60 +344,146 @@ export class SessaoChamada {
     return this.estado.mic;
   }
 
-  /** Liga/desliga a câmera — também é como se alterna entre chamada de voz e de vídeo. */
   async alternarCamera() {
     if (this.local.cam) {
       this.local.cam.stop(); this.local.cam = null; this.estado.cam = false;
-      await this.tCam?.sender.replaceTrack(null);
+      await this.trocarFaixa("cam", null);
     } else {
-      const cam = await pegarCamera();
-      this.local.cam = cam; this.estado.cam = true;
-      await this.tCam?.sender.replaceTrack(cam);
+      this.local.cam = await pegarCamera(); this.estado.cam = true;
+      await this.trocarFaixa("cam", this.local.cam);
     }
     this.eventos.midiaLocal?.(this.local);
     this.enviarEstado();
     return this.estado.cam;
   }
 
-  /** Compartilhar tela inteira, janela ou aba (o navegador pergunta qual). */
-  async alternarTela() {
-    if (this.local.tela) return this.pararTela();
+  /**
+   * Compartilhar tela inteira, janela ou aba, com ou sem áudio.
+   * Devolve { ok, aviso } — aviso explica quando o áudio não pôde ser capturado.
+   */
+  async compartilharTela({ audio = true, qualidade = "auto", estaAba = false } = {}) {
     if (!podeCompartilharTela()) throw new Error("Este navegador não permite compartilhar a tela (no celular isso não é suportado).");
+    if (this.local.telaVideo) await this.pararTela();
+    const q = QUALIDADES[qualidade] || QUALIDADES.auto;
+    const opcoes = {
+      video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 }, frameRate: { ideal: q.fps, max: q.fps } },
+      audio: audio ? {
+        // som de jogo/vídeo: sem filtros de voz (eles estragariam a música)
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 },
+        suppressLocalAudioPlayback: false,   // você continua ouvindo o seu jogo
+        restrictOwnAudio: !estaAba,          // não captura o som desta aba (as vozes da chamada) → sem eco
+      } : false,
+      systemAudio: audio ? "include" : "exclude",
+      windowAudio: audio ? "window" : "exclude",
+      selfBrowserSurface: estaAba ? "include" : "exclude",  // não compartilhar a própria chamada (evita eco e espelho infinito)
+      preferCurrentTab: estaAba,
+      surfaceSwitching: "include",
+      monitorTypeSurfaces: "include",
+    };
     let fluxo;
-    try { fluxo = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: false }); }
-    catch (e) { if (e?.name === "NotAllowedError") return false; throw new Error("Não consegui compartilhar a tela."); }
-    const tela = fluxo.getVideoTracks()[0];
-    tela.contentHint = "detail";
-    tela.onended = () => this.pararTela();   // parou pelo botão do próprio navegador
-    this.local.tela = tela; this.estado.tela = true;
-    await this.tTela?.sender.replaceTrack(tela);
+    try { fluxo = await navigator.mediaDevices.getDisplayMedia(opcoes); }
+    catch (e) {
+      if (e?.name === "NotAllowedError") return { ok: false };
+      if (e?.name === "NotReadableError") throw new Error("O sistema bloqueou a captura da tela. No Windows, confira as permissões de privacidade; no macOS, libere o navegador em Ajustes > Privacidade > Gravação de Tela.");
+      throw new Error("Não consegui compartilhar a tela: " + (e?.message || e));
+    }
+    const video = fluxo.getVideoTracks()[0];
+    const somTela = fluxo.getAudioTracks()[0] || null;
+    video.contentHint = q.dica;
+    if (somTela) somTela.contentHint = "music";
+    video.onended = () => this.pararTela();   // parou pelo botão "Parar" do próprio navegador
+    this.local.telaVideo = video; this.local.telaAudio = somTela;
+    this.qualidade = qualidade in QUALIDADES ? qualidade : "auto";
+    this.estado.tela = true; this.estado.telaAudio = Boolean(somTela);
+    await this.trocarFaixa("telaVideo", video);
+    await this.trocarFaixa("telaAudio", somTela);
+    for (const p of this.pares.values()) await this.aplicarQualidade(p).catch(() => {});
     this.eventos.midiaLocal?.(this.local);
     this.enviarEstado();
-    return true;
+
+    const superficie = video.getSettings().displaySurface;
+    let aviso = null;
+    if (audio && !somTela) aviso = motivoSemAudio(superficie);
+    else if (somTela && superficie === "monitor" && !navigator.mediaDevices.getSupportedConstraints?.().restrictOwnAudio)
+      aviso = "Seu navegador não separa o som da chamada do som do sistema: as outras pessoas podem ouvir a própria voz de volta. Use fone de ouvido, atualize o Chrome/Edge ou compartilhe uma janela/aba.";
+    return { ok: true, aviso, superficie, comAudio: Boolean(somTela) };
   }
+
+  /** Silencia/volta o áudio da transmissão sem parar o vídeo nem mexer no microfone. */
+  alternarAudioTela() {
+    if (!this.local.telaAudio) return false;
+    this.estado.telaAudio = !this.estado.telaAudio;
+    this.local.telaAudio.enabled = this.estado.telaAudio;
+    this.enviarEstado();
+    return this.estado.telaAudio;
+  }
+
   async pararTela() {
-    if (!this.local.tela) return false;
-    this.local.tela.onended = null; this.local.tela.stop(); this.local.tela = null; this.estado.tela = false;
-    await this.tTela?.sender.replaceTrack(null).catch(() => {});
+    if (!this.local.telaVideo) return false;
+    this.local.telaVideo.onended = null;
+    this.local.telaVideo.stop(); this.local.telaAudio?.stop();
+    this.local.telaVideo = null; this.local.telaAudio = null;
+    this.estado.tela = false; this.estado.telaAudio = false;
+    await this.trocarFaixa("telaVideo", null);
+    await this.trocarFaixa("telaAudio", null);
     this.eventos.midiaLocal?.(this.local);
+    this.eventos.transmissao?.(null);
     this.enviarEstado();
     return false;
   }
 
-  /** Eu desliguei: avisa o outro lado e registra no banco. */
+  /** Limites de taxa/FPS da transmissão; o WebRTC reduz sozinho se a conexão não aguentar. */
+  async aplicarQualidade(par) {
+    if (!par.t) return;
+    const q = QUALIDADES[this.qualidade] || QUALIDADES.auto;
+    const quantos = Math.max(1, this.pares.size);
+    const sv = par.t.telaVideo.sender, p = sv.getParameters();
+    if (!p.encodings?.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = Math.round(quantos > 1 ? q.bitrate * 0.75 : q.bitrate);
+    p.encodings[0].maxFramerate = q.fps;
+    p.encodings[0].scaleResolutionDownBy = 1;
+    p.degradationPreference = q.preferencia;
+    await sv.setParameters(p).catch(() => { delete p.degradationPreference; return sv.setParameters(p); });
+    const sa = par.t.telaAudio.sender, pa = sa.getParameters();
+    if (!pa.encodings?.length) pa.encodings = [{}];
+    pa.encodings[0].maxBitrate = 192000;
+    await sa.setParameters(pa).catch(() => {});
+  }
+
+  /** Resolução e FPS que estão saindo de verdade (pior caso entre as pessoas). */
+  async medirTransmissao() {
+    if (!this.local.telaVideo || this.acabou) return;
+    let pior = null;
+    for (const par of this.pares.values()) {
+      if (!par.t || par.pc.connectionState !== "connected") continue;
+      const stats = await par.t.telaVideo.sender.getStats().catch(() => null);
+      stats?.forEach((s) => {
+        if (s.type === "outbound-rtp" && s.frameWidth) {
+          const m = { largura: s.frameWidth, altura: s.frameHeight, fps: Math.round(s.framesPerSecond || 0) };
+          if (!pior || m.altura * m.fps < pior.altura * pior.fps) pior = m;
+        }
+      });
+    }
+    this.eventos.transmissao?.(pior);
+  }
+
+  // ---------- fim ----------
+  /** Eu saí: avisa os outros e registra no banco. */
   async desligar() {
     if (this.acabou) return;
-    await this.enviar({ tipo: "desligar" })?.catch?.(() => {});
-    atualizarChamada(this.id, "encerrada").catch(() => {});
+    await Promise.resolve(this.enviar({ tipo: "desligar" })).catch(() => {});
+    sairDaChamada(this.id).catch(() => {});
     this.encerrarLocal(null);
   }
 
   encerrarLocal(motivo) {
     if (this.acabou) return;
     this.acabou = true;
-    for (const t of Object.values(this.local)) t?.stop();
-    try { this.pc?.close(); } catch {}
-    if (this.canal) supabase.removeChannel(this.canal);
+    clearInterval(this.timerStats);
+    for (const t of Object.values(this.local)) { if (t) { t.onended = null; t.stop(); } }
+    for (const id of [...this.pares.keys()]) this.removerPar(id, false);
+    this.sinal.sair();
     this.eventos.fim?.(motivo);
   }
 }

@@ -4,7 +4,10 @@ Plataforma de comunicação com identidade própria (preto profundo e azul elét
 - **contas:** cadastro com **@nick único**, login com e-mail e senha, **verificação de e-mail obrigatória**, recuperação de senha, sair (deste aparelho ou de todos) e sessão segura;
 - **perfil público:** foto, nome de exibição, bio e identificador próprio (`#000123`).
 
-Amigos, conversas, chamadas de voz e vídeo, compartilhamento de tela e notificações já têm a estrutura preparada (veja [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)), mas **ainda não foram implementados**.
+- **amigos:** busca por @nick, pedidos (enviar, aceitar, recusar, cancelar), remover, status online/ocupado/invisível;
+- **conversas privadas** em tempo real com imagens, emojis, "digitando…" e contador de não lidas;
+- **notificações** com som e contador;
+- **chamadas em grupo (até 4 pessoas)** de voz e vídeo, com **tela compartilhada COM ÁUDIO** (jogo, vídeo ou aba), em até 1080p 60 FPS, e volumes separados para vozes e transmissão.
 
 Backend: **[Supabase](https://supabase.com)** (Auth + Postgres + Storage). Frontend: HTML, CSS e JavaScript com **Vite**.
 
@@ -25,7 +28,9 @@ Backend: **[Supabase](https://supabase.com)** (Auth + Postgres + Storage). Front
    - o bucket de fotos `avatares` no **Storage** (até 2 MB, só imagens), com regras para que cada pessoa só altere a própria pasta;
    - permissão para o dono editar **só** nome, bio e foto (o nick e o número não mudam).
 
-   Os dois arquivos podem ser rodados de novo sem estragar nada.
+4. Depois rode [`supabase/migrations/003_social.sql`](supabase/migrations/003_social.sql) (amigos, conversas, notificações, chamadas) e [`supabase/migrations/004_chamadas_grupo.sql`](supabase/migrations/004_chamadas_grupo.sql) (chamadas em grupo).
+
+   Todos os arquivos podem ser rodados de novo sem estragar nada, e nenhum apaga dados.
 
 ## 2. Configurar a autenticação (painel do Supabase)
 
@@ -107,6 +112,24 @@ O servidor de e-mail **embutido** do Supabase serve **só para testes**:
 No painel do Supabase dá para conferir:
 - em **Authentication → Users**, a coluna *Confirmed*;
 - em **Table Editor → perfis**, os nicks.
+
+### 5.1 Testes automáticos
+
+| Comando | O que testa |
+|---|---|
+| `npm run testar-conexao` | URL/chave, configurações de login e se as migrações 001–004 foram aplicadas |
+| `npm run testar-duas-contas` | amizade, mensagens em tempo real, imagem, notificações, chamada e segurança entre 2 contas reais |
+| `npm run testar-chamada-grupo` | chamada em grupo com 3 contas reais: convite, entrar, sair, presença e sinalização no Supabase |
+| `npm run testar-malha` | (com `npm run dev` aberto) áudio e vídeo de verdade entre 3 participantes no Chrome: microfone, câmera, tela com áudio, mudo independente, sair/entrar no meio |
+
+### 5.2 Tela compartilhada com áudio
+
+- No botão de tela, deixe ligado **Compartilhar áudio** e escolha a qualidade (Automática, 1080p 30 ou 1080p 60).
+- **Windows (Chrome/Edge):** tela inteira → ligue "Compartilhar áudio do sistema"; aba → "Compartilhar áudio da aba". Janela de jogo: o som só vem nas versões mais novas do Chrome/Edge; se não vier, o app avisa e você pode compartilhar a tela inteira.
+- **macOS:** o sistema só libera o som de **abas** do navegador.
+- Silenciar o microfone **não** corta o som da transmissão, e vice-versa. Cada pessoa ajusta em **Volumes** o volume das vozes e o da transmissão separadamente.
+- O som da própria chamada não vai junto com o som do sistema (sem eco) no Chrome/Edge atuais; em versões antigas o app avisa para usar fone.
+- Chamadas em grupo conectam cada pessoa direto com as outras: com 3 pessoas e transmissão em 1080p 60, quem transmite precisa de uns **10 Mbps de upload**. Se a internet não aguentar, o WebRTC baixa a resolução/FPS sozinho (a etiqueta no topo da chamada mostra o que está saindo de verdade).
 
 ## 6. Segurança: como cada requisito é atendido
 
