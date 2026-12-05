@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#080A10">
+  <title>CALL DO IGONES</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/app-DwV_sGHG.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/ui-BL0WZC0M.js">
+  <link rel="modulepreload" crossorigin href="./assets/protecao-CC2ekWqo.js">
+  <link rel="stylesheet" crossorigin href="./assets/ui-C1iXqcRA.css">
+</head>
+<body class="telaApp">
+  <div class="fundoArte"><i class="luz l1"></i><i class="luz l2"></i></div>
+
+  <!-- tela de carregamento: o app só aparece depois de o servidor confirmar o login -->
+  <div class="telaCarregando" id="carregando">
+    <div class="marca"><img src="logo.svg" alt=""><div class="barra"><i></i></div><span>Conectando…</span></div>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <!-- trilho: atalhos -->
+    <nav class="trilho" aria-label="Atalhos">
+      <button class="itemTrilho logoTrilho" data-ir="amigos" title="Início"><img src="logo.svg" alt="CALL DO IGONES"></button>
+      <div class="sep"></div>
+      <button class="itemTrilho" data-ir="amigos" title="Amigos"><i data-ic="amigos" data-tam="22"></i><span class="bolinha" data-contador="pedidos" hidden></span></button>
+      <button class="itemTrilho" data-ir="notificacoes" title="Notificações"><i data-ic="sino" data-tam="22"></i><span class="bolinha" data-contador="notificacoes" hidden></span></button>
+      <button class="itemTrilho" data-ir="conta" title="Minha conta"><i data-ic="usuario" data-tam="22"></i></button>
+    </nav>
+
+    <!-- lateral: menu, conversas e o painel do usuário -->
+    <aside class="lateral" id="lateral">
+      <div class="cab"><button class="buscaRapida" id="buscaRapida"><i data-ic="busca" data-tam="16"></i>Encontrar amigos</button></div>
+      <div class="itens">
+        <div id="menuModulos"></div>
+        <div class="grupo grupoDm"><span>Mensagens diretas</span></div>
+        <div class="listaConversas" id="listaConversas"></div>
+      </div>
+      <div class="painelUsuario">
+        <button class="statusBtn" id="botaoStatus" aria-haspopup="menu" aria-expanded="false" title="Mudar status">
+          <span class="avatar" id="avatarMini"></span>
+          <span class="quem"><b id="nomeMini"></b><small id="statusMini"></small></span>
+        </button>
+        <button class="icBtn" id="botaoSons" title="Sons de notificação" aria-label="Ligar ou desligar sons"></button>
+        <button class="icBtn perigo" id="sairRapido" title="Sair" aria-label="Sair da conta"><i data-ic="sair" data-tam="18"></i></button>
+        <div class="menuStatus" id="menuStatus" role="menu" hidden>
+          <button role="menuitem" data-status="online"><i class="pontoStatus online"></i><span><b>Online</b><small>Todos veem que você está disponível</small></span></button>
+          <button role="menuitem" data-status="ocupado"><i class="pontoStatus ocupado"></i><span><b>Ocupado</b><small>Sem sons de notificação</small></span></button>
+          <button role="menuitem" data-status="invisivel"><i class="pontoStatus offline"></i><span><b>Invisível</b><small>Você aparece offline</small></span></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="principal" id="principal">
+      <section class="vista" id="vista-amigos" hidden></section>
+      <section class="vista vistaConversa" id="vista-conversa" hidden></section>
+      <section class="vista" id="vista-notificacoes" hidden></section>
+
+      <!-- MINHA CONTA -->
+      <section class="vista" id="vista-conta" hidden>
+        <div class="cab"><button class="icBtn abrirMenu" aria-label="Abrir menu"><i data-ic="menu" data-tam="20"></i></button><i data-ic="usuario" data-tam="20"></i>Minha conta</div>
+        <div class="conteudo">
+          <div class="mensagem info" id="avisoMigracao" hidden></div>
+
+          <section class="cartaoApp">
+            <div class="perfilTopo"></div>
+            <div class="perfilCorpo">
+              <div class="perfilCabeca">
+                <label class="trocaFoto" id="trocaFoto" title="Trocar foto de perfil">
+                  <div class="avatar grande" id="avatar"></div>
+                  <span class="sobre"><span>Trocar<br>foto</span></span>
+                  <input type="file" id="arquivoFoto" accept="image/png,image/jpeg,image/webp,image/gif">
+                </label>
+                <div class="acoesFoto">
+                  <button class="btn sec pequeno" id="botaoFoto" type="button"><i data-ic="camera" data-tam="16"></i>Trocar foto</button>
+                  <button class="btn perigo pequeno" id="removerFoto" type="button" hidden><i data-ic="lixo" data-tam="16"></i>Remover</button>
+                </div>
+              </div>
+              <div class="perfilNomes">
+                <h3><span id="nome"></span><span class="nick" id="nick"></span><span class="id" id="idPublico" hidden></span></h3>
+                <p class="bio" id="bioTexto"></p>
+              </div>
+              <div class="dados">
+                <div><span>Identificador <i class="etiqueta pub">público</i></span><b class="mono" id="identificador"></b></div>
+                <div><span>Membro desde <i class="etiqueta pub">público</i></span><b id="desde"></b></div>
+                <div><span>E-mail <i class="etiqueta">privado</i></span><b id="email"></b></div>
+                <div><span>Verificação <i class="etiqueta">privado</i></span><b class="verificado" id="verificado"></b></div>
+                <div><span>ID da conta <i class="etiqueta">interno</i></span><b class="mono"><span id="uuid" style="all:unset;overflow:hidden;text-overflow:ellipsis"></span><button class="icBtn" id="copiarId" title="Copiar ID" aria-label="Copiar ID da conta" style="margin-left:auto;width:28px;height:28px"><i data-ic="copiar" data-tam="15"></i></button></b></div>
+                <div><span>Último acesso <i class="etiqueta">privado</i></span><b id="ultimo"></b></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="cartaoApp">
+            <div class="bloco">
+              <h3><i data-ic="lapis" data-tam="18"></i>Editar perfil público</h3>
+              <p>É o que os outros vão ver. O @nick e o identificador são permanentes.</p>
+              <div class="mensagem" id="msgPerfil" hidden role="alert"></div>
+              <form id="formPerfil" novalidate>
+                <label class="campo"><span>Nome de exibição <small id="contNome"></small></span>
+                  <div class="entrada"><i data-ic="usuario" data-tam="18"></i><input id="nomeExibicao" maxlength="32" placeholder="Como quer ser chamado"></div>
+                </label>
+                <label class="campo"><span>Sobre mim <small id="contBio"></small></span>
+                  <textarea class="areaTexto" id="bio" maxlength="190" placeholder="Conte um pouco sobre você, seus jogos, seu rolê…"></textarea>
+                </label>
+                <button class="btn" id="salvarPerfil" type="submit"><i data-ic="check" data-tam="18"></i>Salvar alterações</button>
+              </form>
+            </div>
+            <div class="bloco">
+              <h3><i data-ic="escudo" data-tam="18"></i>Sessão e segurança</h3>
+              <p>Saia deste aparelho, ou de todos de uma vez (útil se você entrou num computador que não é seu).</p>
+              <div class="mensagem" id="msgSessao" hidden role="alert"></div>
+              <div class="acoes">
+                <button class="btn sec" id="sair"><i data-ic="sair" data-tam="18"></i>Sair</button>
+                <button class="btn perigo" id="sairTodos"><i data-ic="dispositivos" data-tam="18"></i>Sair de todos os aparelhos</button>
+                <a class="btn sec" href="esqueci-senha.html"><i data-ic="chave" data-tam="18"></i>Trocar senha por e-mail</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div class="veu" id="veu"></div>
+  </div>
+
+  <!-- chamada recebida e chamada em andamento (montadas pelo módulo de chamadas) -->
+  <div id="camadaChamada"></div>
+
+</body>
+</html>

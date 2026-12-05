@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:5173; base-uri 'self'; form-action 'self'">
+  <meta name="theme-color" content="#080A10">
+  <title>Criar conta · CALL DO IGONES</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/cadastro-C891srzs.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/ui-BL0WZC0M.js">
+  <link rel="modulepreload" crossorigin href="./assets/protecao-CC2ekWqo.js">
+  <link rel="stylesheet" crossorigin href="./assets/ui-C1iXqcRA.css">
+</head>
+<body class="telaConta">
+  <div class="fundoArte"><i class="luz l1"></i><i class="luz l2"></i><i class="luz l3"></i></div>
+
+  <div class="contaLayout">
+    <aside class="palco">
+      <a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a>
+      <div class="palcoMeio">
+        <h2><span>Seu espaço.</span><span>Sua galera.</span><span class="txtNeon">Sua conexão.</span></h2>
+        <p>Converse, faça chamadas e compartilhe momentos com seus amigos em um só lugar.</p>
+        <ul class="garantias">
+          <li><i data-ic="email" data-tam="18"></i>Conta com e-mail verificado</li>
+          <li><i data-ic="chave" data-tam="18"></i>Senha protegida com criptografia</li>
+          <li><i data-ic="id" data-tam="18"></i>Seu @nick é só seu</li>
+        </ul>
+      </div>
+      <div class="rodapePalco"><span>© CALL DO IGONES</span><a href="index.html">Página inicial</a></div>
+      <div class="emblema" aria-hidden="true"><i class="anel"></i><i class="anel a2"></i><i class="anel a3"></i><span class="orbita"><i></i><i></i></span><span class="orbita o2"><i></i><i></i></span><i class="sinal"></i><i class="sinal s2"></i><i class="sinal s3"></i><img src="logo.svg" alt=""></div>
+    </aside>
+    <main class="centro">
+      <div class="barraConta"><a class="logo" href="index.html"><img src="logo.svg" alt=""><span>CALL DO <b>IGONES</b></span></a><a class="btn sec pequeno" href="index.html">Início</a></div>
+      <div class="centroForm">
+    <section class="cartao" id="cartao">
+      <div class="cabCartao">
+        <div class="ic"><i data-ic="estrela" data-tam="26"></i></div>
+        <h1>Criar uma conta</h1>
+        <p class="sub">Escolha seu @nick: ninguém mais vai poder usar.</p>
+      </div>
+
+      <div class="mensagem" id="msg" hidden role="alert"></div>
+
+      <form id="form" novalidate>
+        <label class="campo" id="campoNick"><span>Nome de usuário <em>*</em></span>
+          <div class="entrada comPrefixo"><i data-ic="usuario" data-tam="18"></i><b class="prefixo">@</b>
+            <input id="nick" autocomplete="username" maxlength="20" placeholder="seunick" required spellcheck="false" autocapitalize="off"></div>
+          <small class="dicaCampo" id="dicaNick">3 a 20 caracteres: letras, números, ponto e sublinhado.</small>
+        </label>
+        <label class="campo"><span>Nome de exibição <small>opcional</small></span>
+          <div class="entrada"><i data-ic="lapis" data-tam="18"></i>
+            <input id="nome" autocomplete="nickname" maxlength="32" placeholder="Como a galera vai te ver"></div>
+        </label>
+        <label class="campo"><span>E-mail <em>*</em></span>
+          <div class="entrada"><i data-ic="email" data-tam="18"></i>
+            <input id="email" type="email" autocomplete="email" placeholder="voce@email.com" required></div>
+        </label>
+        <label class="campo"><span>Senha <em>*</em></span>
+          <div class="entrada comOlho"><i data-ic="cadeado" data-tam="18"></i>
+            <input id="senha" type="password" autocomplete="new-password" placeholder="Mínimo de 8, com letras e números" required>
+            <button type="button" class="olho" data-mostrar="senha"></button></div>
+          <div class="forca" id="forca"><div class="barras"><i></i><i></i><i></i></div><span></span></div>
+        </label>
+        <label class="campo"><span>Confirmar senha <em>*</em></span>
+          <div class="entrada"><i data-ic="cadeado" data-tam="18"></i>
+            <input id="confirmar" type="password" autocomplete="new-password" placeholder="Digite a senha de novo" required></div>
+        </label>
+        <button class="btn cheio grande" type="submit" id="botao">Criar conta</button>
+      </form>
+
+      <p class="troca">Já tem uma conta? <a href="entrar.html">Entrar</a></p>
+    </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
