@@ -6,7 +6,7 @@
 //  Senhas: nunca passam por aqui em texto guardado. São enviadas por
 //  HTTPS ao Supabase, que armazena apenas o hash (bcrypt).
 // =====================================================================
-import { supabase, configurado, definirManterConectado, urlDaPagina } from "../lib/supabase.js";
+import { supabase, configurado, problemaConfig, definirManterConectado, urlDaPagina } from "../lib/supabase.js";
 
 export const REGRAS = {
   nick: /^[A-Za-z0-9_.]{3,20}$/,
@@ -15,7 +15,7 @@ export const REGRAS = {
 };
 
 function exigirConfig() {
-  if (!configurado) throw new Error("O app ainda não foi conectado ao Supabase. Preencha o arquivo .env (veja o LEIA-ME.md).");
+  if (!configurado) throw new Error("O app ainda não está conectado ao Supabase. " + problemaConfig);
 }
 
 // ---------- validações (as mesmas regras também existem no servidor) ----------

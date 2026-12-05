@@ -2,7 +2,7 @@
 //  UTILITÁRIOS DE INTERFACE — mensagens, botões com "carregando",
 //  mostrar senha, medidor de força, ícones e aviso de configuração.
 // =====================================================================
-import { configurado } from "../lib/supabase.js";
+import { configurado, problemaConfig } from "../lib/supabase.js";
 import { forcaSenha } from "../services/auth.js";
 
 export const $ = (seletor, raiz = document) => raiz.querySelector(seletor);
@@ -106,7 +106,8 @@ export function avisoSeNaoConfigurado() {
   if (configurado) return false;
   const aviso = document.createElement("div");
   aviso.className = "avisoConfig";
-  aviso.innerHTML = icone("alerta", 18) + "<span><b>Backend não configurado.</b> Crie o arquivo <code>.env</code> com as chaves do Supabase (veja o <code>LEIA-ME.md</code>) e reinicie o <code>npm run dev</code>.</span>";
+  aviso.innerHTML = icone("alerta", 18) + "<span><b>Supabase não conectado.</b> <span></span></span>";
+  aviso.querySelector("span span").textContent = problemaConfig;
   document.body.prepend(aviso);
   return true;
 }
