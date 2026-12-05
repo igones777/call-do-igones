@@ -13,6 +13,8 @@ const ICONES = {
   olhoFechado: '<path d="M9.9 4.2A9.6 9.6 0 0 1 12 4c6.5 0 10 8 10 8a17 17 0 0 1-2.2 3.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 8 10 8c1.8 0 3.4-.5 4.8-1.3M14.1 14.1a3 3 0 0 1-4.2-4.2M2 2l20 20"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  baixar: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  teclado: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   alerta: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
   email: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
   cadeado: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -211,6 +213,29 @@ export function ligarCliques() {
   }, { passive: true });
 }
 
+// ---------- instalar como app (PWA) ----------
+// O Chrome/Edge avisa quando o site pode ser instalado; guardamos esse aviso
+// e mostramos os botões [data-instalar] só nesse caso.
+let pedidoInstalar = null;
+const jaInstalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const mostrarBotoesInstalar = () => document.querySelectorAll("[data-instalar]").forEach((b) => { b.hidden = !pedidoInstalar || jaInstalado(); });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedidoInstalar = e; mostrarBotoesInstalar(); });
+addEventListener("appinstalled", () => { pedidoInstalar = null; mostrarBotoesInstalar(); toast("App instalado! Ele já está no menu Iniciar e pode ser fixado na barra de tarefas.", "ok", 6000); });
+
+export async function instalarApp() {
+  if (!pedidoInstalar) return toast("Para instalar, use o Chrome ou o Edge no computador (ícone de instalar na barra de endereço).", "info", 6000);
+  pedidoInstalar.prompt();
+  await pedidoInstalar.userChoice.catch(() => {});
+  pedidoInstalar = null;
+  mostrarBotoesInstalar();
+}
+
+function ligarInstalacao() {
+  mostrarBotoesInstalar();
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-instalar]")) instalarApp(); });
+  if ("serviceWorker" in navigator && !import.meta.env.DEV) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 // ---------- preparação comum de todas as páginas ----------
 export function iniciarPagina() {
   pintarIcones();
@@ -218,4 +243,5 @@ export function iniciarPagina() {
   avisoSeNaoConfigurado();
   ligarHolofote();
   ligarCliques();
+  ligarInstalacao();
 }

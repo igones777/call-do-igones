@@ -33,6 +33,18 @@ const pref = {
   set volTela(v) { localStorage.setItem("cdi.volTela", v); },
 };
 
+// atalhos (Alt + letra: não brigam com os atalhos do Chrome/Edge no Windows)
+const ATALHOS = [
+  ["M", "Ligar/desligar o microfone"],
+  ["V", "Ligar/desligar a câmera"],
+  ["S", "Compartilhar a tela / parar"],
+  ["O", "Pausar/voltar o som da transmissão"],
+  ["N", "Minimizar/expandir a chamada"],
+  ["X", "Sair da chamada"],
+  ["A", "Atender (quando estiver tocando)"],
+  ["R", "Recusar (quando estiver tocando)"],
+];
+
 const perfilDe = (id) => pessoas.get(id)?.perfil || app.contatos.find((c) => c.perfil_id === id) || app.conversas.find((c) => c.perfil_id === id) || { nick: "alguém" };
 const pessoa = (id) => { if (!pessoas.has(id)) pessoas.set(id, { perfil: perfilDe(id), status: "na_chamada", midia: null, estado: { mic: true, cam: false, tela: false, telaAudio: false }, conexao: "new" }); return pessoas.get(id); };
 const ativos = () => [...pessoas.entries()].filter(([id, p]) => id !== app.usuario.id && ["na_chamada", "chamando"].includes(p.status));
@@ -221,7 +233,7 @@ function desenharPainel() {
       <span class="quemChamada"><span class="pilhaAvatares" id="pilhaChamada"></span><span><b id="tituloChamada"></b><small id="statusChamada"></small></span></span>
       <span class="infoTransmissao" id="infoTransmissao" hidden></span>
       <span class="espaco"></span>
-      <button class="icBtn" data-c="mini" title="Minimizar" aria-label="Minimizar chamada">${icone("telaCheia", 18)}</button>
+      <button class="icBtn" data-c="mini" title="Minimizar (Alt+N)" aria-label="Minimizar chamada">${icone("telaCheia", 18)}</button>
     </div>
     <div class="palcoVideos" id="palcoChamada">
       <div class="areaTelas" id="areaTelas"></div>
@@ -237,7 +249,7 @@ function desenharPainel() {
       </span>
       <button class="controle" data-c="adicionar" title="Chamar mais alguém" aria-label="Chamar mais alguém">${icone("addPessoa", 22)}</button>
       <button class="controle" data-c="volumes" title="Volumes" aria-label="Volumes">${icone("ajustes", 22)}</button>
-      <button class="controle desligarCh" data-c="desligar" title="Sair da chamada" aria-label="Sair da chamada">${icone("desligar", 22)}</button>
+      <button class="controle desligarCh" data-c="desligar" title="Sair da chamada (Alt+X)" aria-label="Sair da chamada">${icone("desligar", 22)}</button>
     </div>
     <div class="popChamada" id="popTela" hidden>
       <b>Compartilhar tela</b>
@@ -254,6 +266,8 @@ function desenharPainel() {
       <label class="linhaVolume">${icone("mic", 16)}<span>Vozes</span><input type="range" min="0" max="100" id="volVozes" aria-label="Volume das vozes"><output id="volVozesTxt"></output></label>
       <label class="linhaVolume">${icone("tela", 16)}<span>Transmissão</span><input type="range" min="0" max="100" id="volTela" aria-label="Volume da transmissão"><output id="volTelaTxt"></output></label>
       <small class="dicaPop">Cada um é independente: dá para abaixar o jogo sem perder as vozes.</small>
+      <span class="rotuloPop">Atalhos do teclado</span>
+      <div class="listaAtalhos">${ATALHOS.map(([tecla, texto]) => `<span><kbd>Alt</kbd>+<kbd>${tecla}</kbd></span><small>${texto}</small>`).join("")}</div>
     </div>
     <div class="popChamada" id="popAdicionar" hidden>
       <b>Chamar para a chamada</b>
@@ -374,10 +388,10 @@ function pintarControles() {
     b.classList.toggle("desligado", !ativo && !realce); b.classList.toggle("ligado", ativo && Boolean(realce));
     b.setAttribute("aria-pressed", String(ativo));
   };
-  def("mic", e.mic, "mic", "micOff", "Silenciar microfone (a transmissão continua)", "Ativar microfone");
-  def("cam", e.cam, "video", "videoOff", "Desligar câmera", "Ligar câmera");
-  def("tela", e.tela, "telaParar", "tela", "Parar de compartilhar", "Compartilhar tela, janela ou aba", true);
-  def("somTela", e.telaAudio, "volume", "mudo", "Pausar o áudio da transmissão", "Voltar o áudio da transmissão");
+  def("mic", e.mic, "mic", "micOff", "Silenciar microfone (Alt+M)", "Ativar microfone (Alt+M)");
+  def("cam", e.cam, "video", "videoOff", "Desligar câmera (Alt+V)", "Ligar câmera (Alt+V)");
+  def("tela", e.tela, "telaParar", "tela", "Parar de compartilhar (Alt+S)", "Compartilhar tela, janela ou aba (Alt+S)", true);
+  def("somTela", e.telaAudio, "volume", "mudo", "Pausar o áudio da transmissão (Alt+O)", "Voltar o áudio da transmissão (Alt+O)");
   p.querySelector('[data-c="tela"]').hidden = !podeCompartilharTela();
   p.querySelector('[data-c="somTela"]').hidden = !sessao?.local.telaAudio;
   p.querySelector('[data-c="adicionar"]').disabled = !sessao;
@@ -447,6 +461,43 @@ async function aoClicarPainel(e) {
   pintarControles();
 }
 
+// ---------- atalhos do teclado ----------
+async function aoApertarTecla(e) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+  const tecla = e.code.replace("Key", "");
+  if (recebendo && (tecla === "A" || tecla === "R")) {
+    e.preventDefault();
+    const ch = recebendo.chamada;
+    fecharRecebendo();
+    if (tecla === "R") return recusarChamada(ch.id).catch(() => {});
+    return atender(ch, ch.tipo === "video" ? "video" : "voz");
+  }
+  if (!info || !"MVSONX".includes(tecla) || tecla.length !== 1) return;
+  e.preventDefault();
+  if (tecla === "N") return document.getElementById("painelChamada")?.classList.toggle("mini");
+  if (tecla === "X") {
+    if (sessao) await sessao.desligar();
+    else { if (info?.id) sairDaChamada(info.id).catch(() => {}); limparTudo(); }
+    return;
+  }
+  if (!sessao) return;
+  try {
+    if (tecla === "M") { sessao.alternarMicrofone(); toast(sessao.estado.mic ? "Microfone ligado." : "Microfone desligado.", "info", 1500); }
+    if (tecla === "V") await sessao.alternarCamera();
+    if (tecla === "O" && sessao.local.telaAudio) { sessao.alternarAudioTela(); toast(sessao.estado.telaAudio ? "Som da transmissão ligado." : "Som da transmissão pausado.", "info", 1500); }
+    if (tecla === "S") {
+      if (sessao.local.telaVideo) await sessao.pararTela();
+      else if (podeCompartilharTela()) {
+        fecharPops();
+        const r = await sessao.compartilharTela({ audio: pref.audioTela, qualidade: pref.qualidade });
+        if (r.ok && r.aviso) toast(r.aviso, "erro", 12000);
+        else if (r.ok) toast(sessao.local.telaAudio ? "Transmitindo a tela com áudio." : "Transmitindo a tela (sem áudio).", "ok");
+      }
+    }
+  } catch (erro) { toast(erro.message, "erro", 7000); }
+  pintarControles();
+}
+
 function limparTudo() {
   pararSom(); pararSom = () => {};
   clearInterval(timerRelogio); clearTimeout(timerSozinho); clearTimeout(timerParticipantes); timerSozinho = null;
@@ -496,6 +547,7 @@ export function iniciar(contexto) {
   }
   aoMudarChamadas({ chamada: aoMudarChamada, participante: aoMudarParticipante });
   addEventListener("keydown", (e) => { if (e.key === "Escape") fecharPops(); });
+  addEventListener("keydown", aoApertarTecla);
   // fechou a aba no meio da chamada: sai (os outros continuam)
   addEventListener("pagehide", () => { if (sessao) sessao.desligar(); else if (info?.id) sairDaChamada(info.id).catch(() => {}); });
 }

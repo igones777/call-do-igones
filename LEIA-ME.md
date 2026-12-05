@@ -8,6 +8,7 @@ Plataforma de comunicação com identidade própria (preto profundo e azul elét
 - **conversas privadas** em tempo real com imagens, emojis, "digitando…" e contador de não lidas;
 - **notificações** com som e contador;
 - **chamadas em grupo (até 4 pessoas)** de voz e vídeo, com **tela compartilhada COM ÁUDIO** (jogo, vídeo ou aba), em até 1080p 60 FPS, e volumes separados para vozes e transmissão.
+- **app para baixar** (Chrome/Edge no PC) e **atalhos de teclado** na chamada.
 
 Backend: **[Supabase](https://supabase.com)** (Auth + Postgres + Storage). Frontend: HTML, CSS e JavaScript com **Vite**.
 
@@ -131,6 +132,38 @@ No painel do Supabase dá para conferir:
 - O som da própria chamada não vai junto com o som do sistema (sem eco) no Chrome/Edge atuais; em versões antigas o app avisa para usar fone.
 - Chamadas em grupo conectam cada pessoa direto com as outras: com 3 pessoas e transmissão em 1080p 60, quem transmite precisa de uns **10 Mbps de upload**. Se a internet não aguentar, o WebRTC baixa a resolução/FPS sozinho (a etiqueta no topo da chamada mostra o que está saindo de verdade).
 
+### 5.3 Atalhos na chamada
+
+| Atalho | O que faz |
+|---|---|
+| `Alt+M` | liga/desliga o microfone |
+| `Alt+V` | liga/desliga a câmera |
+| `Alt+S` | compartilha a tela (com as opções salvas) / para |
+| `Alt+O` | pausa/volta o som da transmissão |
+| `Alt+N` | minimiza/expande a chamada |
+| `Alt+X` | sai da chamada |
+| `Alt+A` / `Alt+R` | atende / recusa quando está tocando |
+
+A lista também aparece em **Volumes**, dentro da chamada. Os atalhos funcionam com o site (ou o app instalado) em foco: o navegador não deixa um site ouvir o teclado com outra janela na frente, por exemplo com o jogo aberto.
+
+### 5.4 Baixar o app (PWA)
+
+No Chrome/Edge do computador aparece o botão **Baixar app** (página inicial e trilho da esquerda no app) e o ícone de instalar na barra de endereço. O CALL DO IGONES vira um app com janela própria, ícone no menu Iniciar e na barra de tarefas. As atualizações chegam sozinhas quando o site é publicado de novo.
+
+### 5.5 Servidor TURN (chamadas em qualquer rede)
+
+Sem TURN, a chamada depende de as duas pessoas conseguirem se ligar direto. Isso funciona na maioria das internets de casa, mas pode falhar em 4G, em algumas operadoras e em redes de faculdade ou empresa (fica "Conectando…" para sempre). O TURN repassa o áudio e o vídeo quando a ligação direta não dá.
+
+1. Crie uma conta grátis em https://www.metered.ca/stun-turn (ou outro provedor de TURN).
+2. No painel, crie uma credencial e copie as URLs (`turn:...`, `turns:...`), o usuário e a senha.
+3. No `.env`, preencha:
+   ```
+   VITE_TURN_URLS=turn:...:80,turn:...:443,turns:...:443?transport=tcp
+   VITE_TURN_USUARIO=...
+   VITE_TURN_SENHA=...
+   ```
+4. Rode o build e publique de novo. O TURN só é usado quando precisa, então não gasta a cota à toa.
+
 ## 6. Segurança: como cada requisito é atendido
 
 - **Senhas:** nunca são guardadas em texto. O Supabase Auth guarda só o hash **bcrypt** e tudo trafega por HTTPS.
@@ -167,8 +200,8 @@ supabase/migrations/       ← banco versionado (001, 002...)
 supabase/templates/        ← modelos de e-mail
 ```
 
-## 8. Publicar (depois)
+## 8. Publicar
 
-Rode `npm run build` e hospede a pasta `dist/` (GitHub Pages, Netlify, Vercel...). Na hospedagem, defina as mesmas variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. No Supabase:
+O site está em **https://igones777.github.io/call-do-igones/** (GitHub Pages, branch `gh-pages`). Para publicar de novo: rode `npm run build` e envie o conteúdo de `dist/` para a branch `gh-pages`. Também dá para hospedar a pasta `dist/` em Netlify, Vercel etc. Na hospedagem, defina as mesmas variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. No Supabase:
 - troque o **Site URL** pelo endereço do site;
 - adicione esse endereço nas **Redirect URLs**.
