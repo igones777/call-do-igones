@@ -10,7 +10,7 @@ import { tocar, tocarChamando } from "../../ui/sons.js";
 import { abrirConversa } from "../../services/conversas.js";
 import {
   iniciarChamada, entrarNaChamada, recusarChamada, sairDaChamada, convidarParaChamada, participantesDaChamada,
-  buscarChamada, aoMudarChamadas, SessaoChamada, podeCompartilharTela, QUALIDADES, MAX_PESSOAS,
+  buscarChamada, aoMudarChamadas, SessaoChamada, podeCompartilharTela, QUALIDADES, MAX_PESSOAS, meuConvitePendente,
 } from "../../services/chamadas.js";
 
 let app, camada;
@@ -21,6 +21,8 @@ let pararSom = () => {}, timerRelogio = null, timerSozinho = null, timerParticip
 let pessoas = new Map();  // perfilId → { perfil, status (banco), midia, estado, conexao }
 let presentes = [];       // quem está conectado no canal agora
 const FIM = ["recusada", "cancelada", "perdida", "encerrada"];
+const jaTocou = new Set();   // convites que já tocaram aqui (não tocam de novo)
+let verificando = false;
 
 const pref = {
   get audioTela() { return localStorage.getItem("cdi.telaAudio") !== "0"; },
@@ -82,6 +84,8 @@ async function ligarPara(perfilId, tipo) {
 
 // ---------- convite tocando ----------
 async function mostrarRecebendo(chamada, convidadoPor) {
+  if (jaTocou.has(chamada.id) || recebendo || sessao) return;
+  jaTocou.add(chamada.id);
   let lista = [];
   try { lista = await participantesDaChamada(chamada.id); } catch {}
   if (recebendo || sessao) return;
@@ -474,6 +478,23 @@ async function aoClicarPainel(e) {
   pintarControles();
 }
 
+// ---------- conferência direta: alguém está me ligando? ----------
+// O tempo real avisa na hora; isto é a garantia caso ele falhe ou caia
+// (a chamada tocaria só para quem ligou e viraria "perdida").
+async function verificarConvites() {
+  if (verificando || sessao || recebendo || !app.usuario) return;
+  verificando = true;
+  try {
+    const c = await meuConvitePendente(app.usuario.id);
+    if (!c || jaTocou.has(c.chamada_id) || info?.id === c.chamada_id) return;
+    // convite esquecido (ex.: quem ligou fechou o navegador no meio). Margem
+    // larga porque o relógio do PC pode estar diferente do servidor.
+    if (Date.now() - new Date(c.criado_em) > 10 * 60000) return;
+    const chamada = await buscarChamada(c.chamada_id);
+    if (chamada && !FIM.includes(chamada.status)) await mostrarRecebendo(chamada, c.convidado_por);
+  } catch {} finally { verificando = false; }
+}
+
 // ---------- atalhos do teclado ----------
 async function aoApertarTecla(e) {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
@@ -527,7 +548,6 @@ async function aoMudarParticipante(evento, nova, velha) {
   const eu = app.usuario.id;
   if (nova.perfil_id === eu) {
     if (nova.status === "chamando" && (evento === "INSERT" || velha?.status !== "chamando") && info?.id !== nova.chamada_id) {
-      if (Date.now() - new Date(nova.criado_em) > 45000) return;
       if (sessao || recebendo) { recusarChamada(nova.chamada_id).catch(() => {}); return; }   // já estou em outra chamada
       const chamada = await buscarChamada(nova.chamada_id).catch(() => null);
       if (chamada && !FIM.includes(chamada.status)) mostrarRecebendo(chamada, nova.convidado_por);
@@ -560,6 +580,10 @@ export function iniciar(contexto) {
     return;
   }
   aoMudarChamadas({ chamada: aoMudarChamada, participante: aoMudarParticipante });
+  verificarConvites();
+  setInterval(verificarConvites, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) verificarConvites(); });
+  app.ouvir("notificacao", (n) => { if (n?.tipo === "chamada") verificarConvites(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") fecharPops(); });
   addEventListener("keydown", aoApertarTecla);
   // fechou a aba no meio da chamada: sai (os outros continuam)

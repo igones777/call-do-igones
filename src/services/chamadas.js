@@ -65,13 +65,33 @@ export async function buscarChamada(id) {
   if (error) falhar(error);
   return data;
 }
+/** Convite tocando para mim agora (consulta direta; não depende do tempo real). */
+export async function meuConvitePendente(meuId) {
+  const { data, error } = await supabase.from("chamada_participantes")
+    .select("chamada_id, convidado_por, criado_em, status")
+    .eq("perfil_id", meuId).eq("status", "chamando")
+    .order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (error) falhar(error);
+  return data;
+}
 /** Mudanças nas chamadas (estado geral) e nos participantes (convites, entrou, saiu). */
 export function aoMudarChamadas({ chamada, participante }) {
-  const canal = supabase.channel("chamadas-" + Math.random().toString(36).slice(2))
-    .on("postgres_changes", { event: "*", schema: "public", table: "chamadas" }, (p) => chamada?.(p.eventType, p.new, p.old))
-    .on("postgres_changes", { event: "*", schema: "public", table: "chamada_participantes" }, (p) => participante?.(p.eventType, p.new, p.old))
-    .subscribe();
-  return () => supabase.removeChannel(canal);
+  // se o canal cair (rede, servidor reiniciou), assina de novo sozinho
+  let canal = null, fechado = false, timer = null;
+  const assinar = () => {
+    if (fechado) return;
+    canal = supabase.channel("chamadas-" + Math.random().toString(36).slice(2))
+      .on("postgres_changes", { event: "*", schema: "public", table: "chamadas" }, (p) => chamada?.(p.eventType, p.new, p.old))
+      .on("postgres_changes", { event: "*", schema: "public", table: "chamada_participantes" }, (p) => participante?.(p.eventType, p.new, p.old))
+      .subscribe((status) => {
+        if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") return;
+        const velho = canal; canal = null;
+        supabase.removeChannel(velho).catch(() => {});
+        clearTimeout(timer); timer = setTimeout(assinar, 3000);
+      });
+  };
+  assinar();
+  return () => { fechado = true; clearTimeout(timer); if (canal) supabase.removeChannel(canal); };
 }
 
 // ---------------------------------------------------------------------
