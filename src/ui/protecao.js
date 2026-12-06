@@ -6,11 +6,20 @@
 // =====================================================================
 import { usuarioAtual, aoMudarSessao } from "../services/auth.js";
 
-export async function exigirLogin() {
+/** podeSairAgora(): false enquanto houver uma chamada em andamento */
+export async function exigirLogin(podeSairAgora = () => true) {
   const usuario = await usuarioAtual();
   if (!usuario) { location.replace("entrar.html"); return null; }
-  // saiu em outra aba / sessão revogada → volta para o login
-  aoMudarSessao((evento) => { if (evento === "SIGNED_OUT") location.replace("entrar.html"); });
+  // saiu em outra aba / sessão revogada → volta para o login.
+  // No meio de uma chamada não derruba ninguém: a conversa (conexão direta)
+  // continua e a tela de entrar só aparece quando a chamada acabar.
+  let esperando = null;
+  aoMudarSessao((evento) => {
+    if (evento === "SIGNED_OUT") {
+      if (podeSairAgora()) return location.replace("entrar.html");
+      esperando ||= setInterval(() => { if (podeSairAgora()) location.replace("entrar.html"); }, 2000);
+    } else if (evento === "SIGNED_IN" || evento === "TOKEN_REFRESHED") { clearInterval(esperando); esperando = null; }
+  });
   return usuario;
 }
 

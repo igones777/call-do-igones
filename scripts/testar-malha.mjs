@@ -42,7 +42,7 @@ try {
   const cdp = (method, params = {}) => new Promise((ok) => { const id = ++seq; pend.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
   await cdp("Runtime.enable");
   await esperar(2500);
-  for (const etapa of ["etapaEntrar", "etapaCompartilhar", "etapaTransmissao", "etapaIndependencia", "etapaSomDoPc", "etapaSaiEntra"]) {
+  for (const etapa of ["etapaEntrar", "etapaCompartilhar", "etapaTransmissao", "etapaIndependencia", "etapaSomDoPc", "etapaCanalCai", "etapaSaiEntra"]) {
     console.log("\n— " + etapa.replace("etapa", ""));
     const r = await cdp("Runtime.evaluate", { expression: `window.${etapa}().then(() => "ok", (e) => "ERRO: " + e.message)`, awaitPromise: true, userGesture: true, returnByValue: true });
     const res = r.result?.result?.value ?? JSON.stringify(r.result?.exceptionDetails || r.error);

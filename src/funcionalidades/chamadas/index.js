@@ -168,7 +168,7 @@ function criarSessao(id, tipo) {
       saiu: (pid) => {
         const p = pessoas.get(pid);
         if (p && p.status === "na_chamada") { p.status = "saiu"; toast(nomeDe(p.perfil) + " saiu da chamada.", "info"); tocar("saiu"); }
-        removerAudios(pid); pintarTudo(); carregarParticipantes();
+        removerAudios(pid); pintarTudo(); carregarParticipantes(); vigiarSozinho();
       },
       midiaRemota: (pid, midia) => { pessoa(pid).midia = midia; ligarAudios(pid); pintarTudo(); },
       estadoRemoto: (pid, estado) => { pessoa(pid).estado = estado; pintarTudo(); },
@@ -193,13 +193,22 @@ function criarSessao(id, tipo) {
   });
 }
 
-/** Ficou sozinho (ninguém atendeu ou todo mundo saiu) por 45 s: sai. */
+/** Ficou sozinho (ninguém atendeu ou todo mundo saiu) por 45 s: sai.
+ *  "Sozinho" = ninguém no canal do Supabase E ninguém com a conexão direta de pé.
+ *  (O canal pode cair sozinho — ex.: o login venceu com a aba em segundo plano —
+ *  e a conversa continua normal pela conexão direta: isso não é ficar sozinho.) */
+const temAlguem = () => presentes.some((id) => id !== app.usuario.id) || (sessao?.conectados().length > 0);
 function vigiarSozinho() {
-  const outros = presentes.filter((id) => id !== app.usuario.id);
-  if (outros.length) { info.jaTeveAlguem = true; clearTimeout(timerSozinho); timerSozinho = null; pararSom(); return; }
-  if (timerSozinho || !sessao) return;
+  if (!sessao) return;
+  if (temAlguem()) {
+    if (presentes.some((id) => id !== app.usuario.id)) { info.jaTeveAlguem = true; pararSom(); }
+    clearTimeout(timerSozinho); timerSozinho = null; return;
+  }
+  if (timerSozinho) return;
   timerSozinho = setTimeout(() => {
-    if (!sessao || presentes.some((id) => id !== app.usuario.id)) return;
+    timerSozinho = null;
+    if (!sessao) return;
+    if (temAlguem()) return vigiarSozinho();
     const motivo = info?.jaTeveAlguem ? "Todo mundo saiu da chamada." : "Ninguém atendeu.";
     sessao.desligar().then(() => toast(motivo, "info", 5000));
   }, 45000);
@@ -589,6 +598,9 @@ export function iniciar(contexto) {
   // fechou a aba no meio da chamada: sai (os outros continuam)
   addEventListener("pagehide", () => { if (sessao) sessao.desligar(); else if (info?.id) sairDaChamada(info.id).catch(() => {}); });
 }
+
+/** Tem uma chamada em andamento (ou tocando) neste aparelho? */
+export function emChamada() { return !!(sessao || recebendo); }
 
 export async function encerrarTudo() {
   fecharRecebendo();

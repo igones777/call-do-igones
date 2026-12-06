@@ -139,7 +139,7 @@ function pintarBotaoSons() {
 
 // ---------- início ----------
 (async () => {
-  const usuario = await exigirLogin();
+  const usuario = await exigirLogin(() => !chamadas.emChamada());
   if (!usuario) return;
   app.usuario = usuario;
 

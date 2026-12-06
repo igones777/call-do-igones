@@ -34,24 +34,26 @@ window.tocarSom = async () => {
 };
 
 // ---------- sinalização local (simula o canal do Supabase com presença) ----------
+const canalCaido = new Set();   // quem está com o "canal do Supabase" fora do ar
 function sinalLocal(meuId) {
   let bc, timer, cb;
   const vistos = new Map();
   const anunciar = () => {
     const agora = Date.now();
     for (const [id, t] of vistos) if (agora - t > 3000) vistos.delete(id);
-    cb.aoPresentes([meuId, ...vistos.keys()]);
+    cb.aoPresentes(canalCaido.has(meuId) ? [meuId] : [meuId, ...vistos.keys()]);
   };
   return {
     async entrar(c) {
       cb = c;
       bc = new BroadcastChannel("malha-teste");
       bc.onmessage = ({ data }) => {
+        if (canalCaido.has(meuId) || canalCaido.has(data.de)) return;   // canal fora do ar: nada passa
         if (data.tipo === "__presenca") { const novo = !vistos.has(data.de); vistos.set(data.de, Date.now()); if (novo) anunciar(); }
         else if (data.tipo === "__tchau") { vistos.delete(data.de); anunciar(); }
         else c.aoMensagem(data);
       };
-      const bater = () => bc.postMessage({ tipo: "__presenca", de: meuId });
+      const bater = () => !canalCaido.has(meuId) && bc.postMessage({ tipo: "__presenca", de: meuId });
       bater(); timer = setInterval(() => { bater(); anunciar(); }, 500); anunciar();
     },
     enviar(m) { bc?.postMessage(m); },
@@ -206,6 +208,21 @@ window.etapaSomDoPc = async () => {
     const v = await variacao(quem, "P1", "telaVideo", 2000), a = await variacao(quem, "P1", "telaAudio", 2000);
     checar(`${quem} recebe a imagem da tela + o som do PC`, v.quadros > 0 && a.energia > 0, `${v.quadros} quadros, energia ${a.energia}`);
   }
+  return resultados;
+};
+
+// passo 3c: o canal do Supabase cai (ex.: login venceu com a aba em segundo plano).
+// A presença some, mas a conversa continua pela conexão direta e ninguém é derrubado.
+window.etapaCanalCai = async () => {
+  canalCaido.add("P1");
+  await esperar(60000);   // bem mais que os 45 s do "ficou sozinho" e as 8 conferências de saída
+  checar("Canal caiu 60 s: P1 continua conectado direto com P2 e P3", conectados("P1") === 2 && sessoes.P1.conectados().length === 2 && !eventosDe.P2.saiu.includes("P1"),
+    `P1 vê ${sessoes.P1.presentes.length} na presença, ${sessoes.P1.conectados().length} na conexão direta`);
+  const voz = await variacao("P2", "P1", "audio", 2000);
+  checar("Com o canal caído, P2 continua ouvindo P1", voz.energia > 0, `energia ${voz.energia}`);
+  canalCaido.delete("P1");
+  await esperar(3000);
+  checar("Canal voltou: P1 vê todo mundo de novo na presença", sessoes.P1.presentes.length === 2, `${sessoes.P1.presentes.length} na presença`);
   return resultados;
 };
 

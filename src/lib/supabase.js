@@ -70,6 +70,30 @@ export const supabase = configurado
     })
   : null;
 
+// ---------------------------------------------------------------------
+//  O Supabase só renova o login (que vence em 1 hora) com a aba VISÍVEL.
+//  Numa chamada longa com a aba em segundo plano (jogando, outra janela na
+//  frente) o login vencia: o canal da chamada caía e o app mandava para a
+//  tela de entrar → a chamada acabava por volta de 1h–1h15.
+//  Aqui ele é renovado também em segundo plano, 10 min antes de vencer.
+//  (A renovação usa a trava entre abas do próprio Supabase: duas abas não
+//  renovam ao mesmo tempo.)
+// ---------------------------------------------------------------------
+if (supabase && typeof window !== "undefined") {
+  let renovando = false;
+  const renovarSePreciso = async () => {
+    if (renovando || document.visibilityState === "visible") return;   // visível: o Supabase já cuida
+    renovando = true;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const vence = data.session?.expires_at;
+      if (vence && vence * 1000 - Date.now() < 10 * 60000) await supabase.auth.refreshSession();
+    } catch {} finally { renovando = false; }
+  };
+  setInterval(renovarSePreciso, 60000);
+  document.addEventListener("visibilitychange", renovarSePreciso);
+}
+
 /** Monta o endereço absoluto de uma página do site (funciona em subpastas). */
 export function urlDaPagina(pagina) {
   return new URL(pagina, window.location.href).href.split("?")[0].split("#")[0];

@@ -346,6 +346,11 @@ export class SessaoChamada {
     if (avisar) this.eventos.saiu?.(id);
   }
 
+  /** Pessoas com a conexão direta (WebRTC) de pé — vale mesmo se o canal do Supabase caiu. */
+  conectados() {
+    return [...this.pares.values()].filter((p) => ["connected", "connecting", "disconnected"].includes(p.pc.connectionState)).map((p) => p.id);
+  }
+
   enviar(dados) { return this.sinal.enviar({ ...dados, de: this.meuId }); }
 
   async tratar(m) {
