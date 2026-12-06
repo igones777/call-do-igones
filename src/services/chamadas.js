@@ -149,23 +149,55 @@ function origemSdp(sdp) {
 //  Sinalização pelo Supabase Realtime (canal privado + presença)
 // ---------------------------------------------------------------------
 export function sinalizacaoSupabase(chamadaId, meuId) {
-  let canal = null;
+  let canal = null, saiu = false, timer = null, tentativas = 0, handlers = null;
+
+  // Cria (ou recria) o canal. Se ele cair no meio da chamada — token
+  // renovado, aba em segundo plano, internet oscilando — assina de novo
+  // sozinho e volta a marcar presença. A chamada em si (WebRTC) não cai.
+  const abrir = (primeira) => new Promise((ok, erro) => {
+    const c = supabase.channel("chamada:" + chamadaId, { config: { private: true, broadcast: { self: false }, presence: { key: meuId } } });
+    canal = c;
+    let pronto = false;
+    c.on("broadcast", { event: "sinal" }, ({ payload }) => handlers.aoMensagem(payload));
+    c.on("presence", { event: "sync" }, () => { if (canal === c) handlers.aoPresentes(Object.keys(c.presenceState())); });
+    const t = setTimeout(() => { if (!pronto) { pronto = true; erro(new Error("O servidor de tempo real não respondeu.")); if (!primeira) caiu(c); } }, 10000);
+    c.subscribe(async (s) => {
+      if (saiu || canal !== c) return;
+      if (s === "SUBSCRIBED") {
+        tentativas = 0;
+        await c.track({ desde: Date.now() }).catch(() => {});
+        if (!pronto) { pronto = true; clearTimeout(t); ok(); }
+      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
+        if (!pronto && primeira) { pronto = true; clearTimeout(t); erro(new Error("Sem permissão no canal da chamada (confira a migração 004).")); return; }
+        caiu(c);
+      }
+    });
+  });
+
+  const caiu = (c) => {
+    if (saiu || canal !== c) return;
+    canal = null;
+    supabase.removeChannel(c).catch(() => {});
+    clearTimeout(timer);
+    const espera = Math.min(1000 * 2 ** tentativas++, 15000);
+    timer = setTimeout(async () => {
+      if (saiu) return;
+      // garante um token válido antes de entrar de novo no canal privado
+      await supabase.auth.getSession().catch(() => {});
+      await supabase.realtime.setAuth().catch(() => {});
+      abrir(false).catch(() => {});
+    }, espera);
+  };
+
   return {
-    async entrar({ aoMensagem, aoPresentes }) {
-      canal = supabase.channel("chamada:" + chamadaId, { config: { private: true, broadcast: { self: false }, presence: { key: meuId } } });
-      canal.on("broadcast", { event: "sinal" }, ({ payload }) => aoMensagem(payload));
-      canal.on("presence", { event: "sync" }, () => aoPresentes(Object.keys(canal.presenceState())));
-      await new Promise((ok, erro) => {
-        const t = setTimeout(() => erro(new Error("O servidor de tempo real não respondeu.")), 10000);
-        canal.subscribe((s) => {
-          if (s === "SUBSCRIBED") { clearTimeout(t); ok(); }
-          else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") { clearTimeout(t); erro(new Error("Sem permissão no canal da chamada (confira a migração 004).")); }
-        });
-      });
-      await canal.track({ desde: Date.now() });
-    },
+    async entrar(h) { handlers = h; await abrir(true); },
     enviar(m) { return canal?.send({ type: "broadcast", event: "sinal", payload: m }); },
-    sair() { if (!canal) return; canal.untrack().catch(() => {}); supabase.removeChannel(canal); canal = null; },
+    sair() {
+      saiu = true; clearTimeout(timer);
+      if (!canal) return;
+      const c = canal; canal = null;
+      c.untrack().catch(() => {}); supabase.removeChannel(c);
+    },
   };
 }
 
@@ -233,8 +265,11 @@ export class SessaoChamada {
       const atual = this.pares.get(id);
       if (atual !== par || this.acabou) return;
       if (this.presentes?.includes(id)) { par.conferindo = false; return; }
-      const viva = ["connected", "connecting", "new"].includes(par.pc.connectionState);
-      if (viva && tentativa < 5) { par.conferindo = false; this.conferirSaida(id, tentativa + 1); return; }
+      // a presença é só o canal de sinalização; se a conexão direta com a
+      // pessoa continua de pé, ela continua na chamada (o canal volta sozinho)
+      const estado = par.pc.connectionState;
+      const viva = ["connected", "connecting", "new"].includes(estado);
+      if (viva || (estado === "disconnected" && tentativa < 8)) { par.conferindo = false; this.conferirSaida(id, tentativa + 1); return; }
       this.removerPar(id, true);
     }), 4000);
   }
@@ -246,10 +281,11 @@ export class SessaoChamada {
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
       this.eventos.conexao?.(id, s);
-      if (s === "failed") {
-        if (par.ofertante && !par.reiniciou) { par.reiniciou = true; this.ofertar(par, true).catch(() => {}); }
-        else this.eventos.erro?.("Não foi possível conectar com uma das pessoas (rede bloqueando). Veja no LEIA-ME como configurar um servidor TURN.");
-      }
+      clearTimeout(par.timerQueda);
+      if (s === "connected") { par.reinicios = 0; par.conectouAlgumaVez = true; return; }
+      // oscilou: dá alguns segundos para voltar sozinha; senão reinicia o ICE
+      if (s === "disconnected") par.timerQueda = setTimeout(() => this.reconectar(par), 5000);
+      if (s === "failed") this.reconectar(par);
     };
     this.pares.set(id, par);
     this.eventos.entrou?.(id);
@@ -278,9 +314,33 @@ export class SessaoChamada {
     this.enviar({ tipo: "sdp", para: par.id, sdp: par.pc.localDescription.toJSON(), reinicio: reiniciarIce });
   }
 
+  /** Refaz o caminho de rede (ICE restart) sem derrubar a chamada. Pode repetir. */
+  reconectar(par) {
+    if (this.acabou || this.pares.get(par.id) !== par) return;
+    const s = par.pc.connectionState;
+    if (s === "connected" || s === "closed") return;
+    par.reinicios = (par.reinicios || 0) + 1;
+    if (par.reinicios === 4 && !par.conectouAlgumaVez && !temTurn())
+      this.eventos.erro?.("Não foi possível conectar com uma das pessoas (rede bloqueando). Veja no LEIA-ME como configurar um servidor TURN.");
+    // só quem oferta reinicia (evita os dois ofertarem juntos); o outro lado pede
+    if (par.ofertante) this.emFila(() => this.reofertar(par));
+    else this.enviar({ tipo: "reiniciar", para: par.id });
+    // se ainda não voltou, tenta de novo (espera cada vez maior, até 30 s)
+    clearTimeout(par.timerQueda);
+    par.timerQueda = setTimeout(() => this.reconectar(par), Math.min(5000 * par.reinicios, 30000));
+  }
+
+  /** Nova oferta com ICE restart; se uma oferta anterior se perdeu (canal caído), descarta ela antes. */
+  async reofertar(par) {
+    if (this.acabou || this.pares.get(par.id) !== par || !par.t) return;
+    if (par.pc.signalingState === "have-local-offer") await par.pc.setLocalDescription({ type: "rollback" }).catch(() => {});
+    if (par.pc.signalingState === "stable") await this.ofertar(par, true);
+  }
+
   removerPar(id, avisar) {
     const par = this.pares.get(id);
     if (!par) return;
+    clearTimeout(par.timerQueda);
     try { par.pc.close(); } catch {}
     this.pares.delete(id);
     if (avisar) this.eventos.saiu?.(id);
@@ -323,6 +383,9 @@ export class SessaoChamada {
       if (!par) return;
       if (par.pc.remoteDescription) await par.pc.addIceCandidate(m.c).catch(() => {});
       else par.filaIce.push(m.c);
+    } else if (m.tipo === "reiniciar") {
+      // o outro lado perdeu a conexão comigo e pediu um novo caminho de rede
+      if (par?.ofertante && par.pc.connectionState !== "connected") await this.reofertar(par);
     } else if (m.tipo === "estado") {
       this.eventos.estadoRemoto?.(m.de, m.estado);
     } else if (m.tipo === "desligar") {

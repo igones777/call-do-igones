@@ -63,6 +63,10 @@ export const supabase = configurado
         autoRefreshToken: true,
         detectSessionInUrl: true,   // aceita também os links padrão do Supabase
       },
+      // o "batimento" do tempo real roda num Web Worker: com a aba em segundo
+      // plano (jogando, outra janela na frente) o navegador atrasa os timers
+      // da página e o servidor achava que a conexão tinha morrido
+      realtime: { worker: true },
     })
   : null;
 
