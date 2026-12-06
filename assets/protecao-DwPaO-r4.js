@@ -1,1 +1,0 @@
-import{w as o,y as t}from"./ui-CjYnAKBJ.js";async function n(){const a=await o();return a?(t(r=>{r==="SIGNED_OUT"&&location.replace("entrar.html")}),a):(location.replace("entrar.html"),null)}async function e(a="app.html"){const r=await o();return r&&location.replace(a),r}export{n as e,e as r};
