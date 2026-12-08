@@ -156,13 +156,14 @@ Sem TURN, a chamada depende de as duas pessoas conseguirem se ligar direto. Isso
 
 1. Crie uma conta grátis em https://www.metered.ca/stun-turn (ou outro provedor de TURN).
 2. No painel, crie uma credencial e copie as URLs (`turn:...`, `turns:...`), o usuário e a senha.
-3. No `.env`, preencha:
+3. No Supabase (SQL Editor), rode `supabase/migrations/005_turn.sql`.
+4. Ainda no SQL Editor, grave a credencial. Este comando **não** vai para o repositório:
+   ```sql
+   insert into privado.config_turn (id, urls, usuario, senha)
+   values (1, array['turn:...:80', 'turn:...:80?transport=tcp', 'turn:...:443', 'turns:...:443?transport=tcp'], '<usuário>', '<senha>')
+   on conflict (id) do update set urls = excluded.urls, usuario = excluded.usuario, senha = excluded.senha;
    ```
-   VITE_TURN_URLS=turn:...:80,turn:...:443,turns:...:443?transport=tcp
-   VITE_TURN_USUARIO=...
-   VITE_TURN_SENHA=...
-   ```
-4. Rode o build e publique de novo. O TURN só é usado quando precisa, então não gasta a cota à toa.
+5. Pronto: não precisa publicar de novo. Cada chamada pede a credencial ao banco (função `credenciais_turn()`, só para quem está logado), então a senha nunca fica no código do site nem no GitHub. O TURN só é usado quando a ligação direta falha, então não gasta a cota à toa.
 
 ## 6. Segurança: como cada requisito é atendido
 

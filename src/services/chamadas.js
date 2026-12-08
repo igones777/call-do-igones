@@ -14,18 +14,27 @@
 //    a faixa (replaceTrack), sem renegociar. Microfone e áudio da tela
 //    são faixas separadas: dá para silenciar um sem mexer no outro, e
 //    quem recebe controla o volume de cada um separadamente.
-//  • Rede: STUN público do Google + TURN opcional (VITE_TURN_* no .env).
+//  • Rede: STUN público do Google + TURN opcional (credencial no banco, migração 005).
 // =====================================================================
 import { supabase } from "../lib/supabase.js";
 import { falhar } from "./social.js";
 
 export const MAX_PESSOAS = 4;
 
+// STUN público sempre; o TURN vem do banco (migração 005), só para quem está
+// logado — a senha nunca fica no código do site nem no GitHub.
+const STUN = { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] };
+let turnDoBanco = null, buscaTurn = null;
+/** Busca a credencial do TURN uma vez por sessão. Se falhar, segue só com STUN. */
+export function carregarTurn() {
+  buscaTurn ||= supabase.rpc("credenciais_turn")
+    .then(({ data, error }) => { if (!error && data?.urls?.length) turnDoBanco = data; })
+    .catch(() => {})
+    .finally(() => { if (!turnDoBanco) buscaTurn = null; });   // tenta de novo na próxima chamada
+  return buscaTurn;
+}
 function servidoresIce() {
-  const lista = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
-  const turn = (import.meta.env.VITE_TURN_URLS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (turn.length) lista.push({ urls: turn, username: import.meta.env.VITE_TURN_USUARIO, credential: import.meta.env.VITE_TURN_SENHA });
-  return lista;
+  return turnDoBanco ? [STUN, turnDoBanco] : [STUN];
 }
 export const temTurn = () => servidoresIce().length > 1;
 export const podeCompartilharTela = () => Boolean(navigator.mediaDevices?.getDisplayMedia);
@@ -225,7 +234,9 @@ export class SessaoChamada {
   }
 
   async preparar() {
+    const turn = carregarTurn();   // em paralelo com o microfone
     this.local.audio = await pegarMicrofone();
+    await Promise.race([turn, new Promise((r) => setTimeout(r, 4000))]);   // não trava a chamada se o banco demorar
     if (this.tipo === "video") {
       try { this.local.cam = await pegarCamera(); this.estado.cam = true; }
       catch (e) { this.eventos.erro?.(e.message + " A chamada continua só com áudio."); }
